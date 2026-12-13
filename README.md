@@ -3,9 +3,9 @@
 A C++ Data Structures and Algorithms (DSA) project to manage hospital emergency department patients based on medical urgency, featuring both a **Modern Web Dashboard UI** (served by a pure C++ HTTP server with zero external dependencies) and a **Console Menu Interface**.
 
 ## Group Members
-- **Shazeena Zahid** (251201009)
-- **M. Taha** (251201021)
-- **Ayesha Tayyab** (251201050)
+- **Shazeena Zahid** (251201009) — [@shazeenazahID](https://github.com/shazeenazahID)
+- **M. Taha** (251201021) — [@taha007ma-stack](https://github.com/taha007ma-stack)
+- **Ayesha Tayyab** (251201050) — [@aaishatyb](https://github.com/aaishatyb)
 
 ## Features
 - **Emergency Triage Queue:** Automatically prioritizes `Critical`, `High`, `Medium`, and `Low` patients while preserving arrival order within each level.
