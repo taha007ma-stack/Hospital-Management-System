@@ -47,3 +47,6 @@ Then open **http://localhost:8080** in your browser.
 ```bash
 make run
 ```
+
+## Note
+Developed as an educational prototype for the Data Structures and Algorithms (DSA) course.
