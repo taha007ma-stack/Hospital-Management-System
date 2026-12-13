@@ -1,2 +1,49 @@
-# Hospital-Management-System
-Hospital Management System which manages patients based on their emergency and queues them using DSA concepts like priority queue and linked list. It is an efficient system to be used by hospitals to treat patients by managing them into smart queues.
+# Smart Hospital Emergency Queue System
+
+A C++ Data Structures and Algorithms (DSA) project to manage hospital emergency department patients based on medical urgency, featuring both a **Modern Web Dashboard UI** (served by a pure C++ HTTP server with zero external dependencies) and a **Console Menu Interface**.
+
+## Group Members
+- **Shazeena Zahid** (251201009)
+- **M. Taha** (251201021)
+- **Ayesha Tayyab** (251201050)
+
+## Features
+- **Emergency Triage Queue:** Automatically prioritizes `Critical`, `High`, `Medium`, and `Low` patients while preserving arrival order within each level.
+- **Routine Registration Desk:** Check-in desk for non-urgent intake before moving patients into the emergency queue.
+- **Re-Triage (Priority Update):** Update a waiting patient's condition or escalate their emergency level anytime.
+- **Treatment History & Sorting:** Archive treated patients, sort by severity or arrival order, and view oldest-first or latest-first.
+- **Cancel & Restore:** Cancel waiting visits and restore recently cancelled patients back into the queue.
+- **Web Dashboard Extras:** Live clock, arrival timestamps, severity filter & breakdown bar, quick condition presets, Dark/Light theme, and CSV report export.
+- **Persistent Storage:** Automatically saves and loads active queue and treated records from `data/`.
+
+## Folder Structure
+```text
+Hospital-Management-System/
+├── include/      # Header files (.h): Patient, DataStructures, HospitalSystem
+├── src/          # Source files (.cpp): HospitalSystem, main (CLI), server (Web)
+├── web/          # Web Dashboard UI (index.html, style.css, app.js)
+├── data/         # Saved patient records and treatment history
+├── docs/         # Project proposal document
+├── Makefile      # Build & run targets
+└── README.md     # Project documentation
+```
+
+## DSA Concepts Implemented (From Scratch in C++)
+- **Priority Queue (Singly Linked List):** Emergency patient triage
+- **Queue (FIFO Singly Linked List):** Routine registration desk
+- **Doubly Linked List:** Treated patient records with forward/reverse traversal and Bubble Sort
+- **Stack (LIFO Singly Linked List):** Recently cancelled visits with restore support
+- **Searching, Sorting, File Handling & OOP**
+
+## How to Build & Run
+
+### 1. Web Dashboard UI (Recommended)
+```bash
+make web
+```
+Then open **http://localhost:8080** in your browser.
+
+### 2. Console Menu Interface
+```bash
+make run
+```

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Hospital Emergency Queue System</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </div>
+        <div>
+          <h1>Smart Hospital Emergency Queue</h1>
+          <div class="brand-sub">
+            <span>Emergency Triage Command</span>
+            <span class="dot-sep">&bull;</span>
+            <span id="liveClock">--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <a href="/api/export" class="btn btn-ghost" download>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          Export Report
+        </a>
+
+        <button id="themeToggle" class="icon-btn" title="Switch Dark / Light theme" aria-label="Toggle theme">
+          <svg id="iconMoon" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <svg id="iconSun" class="ico hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+        </button>
+
+        <div class="live-chip">
+          <span class="live-dot"></span> Online
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="page">
+    <section class="kpi-strip">
+      <button class="kpi-tile active" data-jump="emergency">
+        <div class="kpi-icon red">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+          </svg>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-label">Emergency Queue</span>
+          <div class="kpi-val" id="statEmergency">0</div>
+          <span class="kpi-desc">Waiting by urgency</span>
+        </div>
+      </button>
+
+      <button class="kpi-tile" data-jump="registration">
+        <div class="kpi-icon sky">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+            <rect x="8" y="2" width="8" height="4" rx="1" />
+          </svg>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-label">Registration Desk</span>
+          <div class="kpi-val" id="statRegistration">0</div>
+          <span class="kpi-desc">Awaiting triage intake</span>
+        </div>
+      </button>
+
+      <button class="kpi-tile" data-jump="history">
+        <div class="kpi-icon emerald">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-label">Treated Patients</span>
+          <div class="kpi-val" id="statTreated">0</div>
+          <span class="kpi-desc">Completed visits</span>
+        </div>
+      </button>
+
+      <button class="kpi-tile" data-jump="cancelled">
+        <div class="kpi-icon violet">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="1 4 1 10 7 10" />
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+          </svg>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-label">Cancelled</span>
+          <div class="kpi-val" id="statCancelled">0</div>
+          <span class="kpi-desc">Available to restore</span>
+        </div>
+      </button>
+    </section>
+
+    <main class="workspace">
+      <aside class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Patient Intake</h2>
+            <p class="panel-sub">Register a new emergency or check-in visit</p>
+          </div>
+          <span class="tag-pill">New Visit</span>
+        </div>
+
+        <form id="patientForm" autocomplete="off">
+          <div class="grid-2">
+            <div class="input-group">
+              <label for="patientId">Patient ID</label>
+              <input type="number" id="patientId" min="1" required placeholder="101" />
+            </div>
+            <div class="input-group">
+              <label for="patientAge">Age</label>
+              <input type="number" id="patientAge" min="1" max="130" required placeholder="35" />
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="patientName">Full Name</label>
+            <input type="text" id="patientName" required placeholder="e.g. Sara Ahmed" />
+          </div>
+
+          <div class="input-group">
+            <label for="patientCondition">Medical Condition</label>
+            <input type="text" id="patientCondition" required placeholder="Describe symptoms or injury" />
+            <div class="preset-row" id="conditionPresets">
+              <button type="button" class="preset" data-cond="Chest Pain" data-lvl="1">Chest Pain</button>
+              <button type="button" class="preset" data-cond="Breathing Difficulty" data-lvl="1">Breathing</button>
+              <button type="button" class="preset" data-cond="Bone Fracture" data-lvl="2">Fracture</button>
+              <button type="button" class="preset" data-cond="High Fever" data-lvl="3">High Fever</button>
+              <button type="button" class="preset" data-cond="Minor Injury" data-lvl="4">Minor Cut</button>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label>Emergency Level</label>
+            <div class="level-grid" id="priorityPicker">
+              <button type="button" class="level-card lv-1 selected" data-val="1">
+                <span class="lv-bar"></span>
+                <span class="lv-text"><b>Critical</b><small>Immediate</small></span>
+              </button>
+              <button type="button" class="level-card lv-2" data-val="2">
+                <span class="lv-bar"></span>
+                <span class="lv-text"><b>High</b><small>Urgent</small></span>
+              </button>
+              <button type="button" class="level-card lv-3" data-val="3">
+                <span class="lv-bar"></span>
+                <span class="lv-text"><b>Medium</b><small>Moderate</small></span>
+              </button>
+              <button type="button" class="level-card lv-4" data-val="4">
+                <span class="lv-bar"></span>
+                <span class="lv-text"><b>Low</b><small>Minor</small></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="submit-stack">
+            <button type="submit" class="btn btn-primary btn-lg full">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              Admit to Emergency Queue
+            </button>
+            <button type="button" id="addRegBtn" class="btn btn-subtle full">
+              Add to Registration Desk
+            </button>
+          </div>
+        </form>
+      </aside>
+
+      <section class="main-col">
+        <div class="hero-next" id="nextBanner">
+          <div class="hero-left" id="nextBannerInfo">
+            <div class="hero-clear-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+            </div>
+            <div>
+              <div class="hero-eyebrow">WAITING ROOM STATUS</div>
+              <div class="hero-title">All Clear — No Patients Waiting</div>
+              <div class="hero-meta">Admit a patient from the intake panel to begin emergency triage.</div>
+            </div>
+          </div>
+          <div class="hero-right" id="nextBannerAction"></div>
+        </div>
+
+        <div class="panel meter-panel">
+          <div class="meter-head">
+            <div class="filter-pills" id="filterBar">
+              <button class="pill active" data-prio="0">All</button>
+              <button class="pill p-crit" data-prio="1">Critical <b id="cntCrit">0</b></button>
+              <button class="pill p-high" data-prio="2">High <b id="cntHigh">0</b></button>
+              <button class="pill p-med" data-prio="3">Medium <b id="cntMed">0</b></button>
+              <button class="pill p-low" data-prio="4">Low <b id="cntLow">0</b></button>
+            </div>
+            <span class="meter-label">Triage Severity Split</span>
+          </div>
+          <div class="meter-bar" id="severityMeter"></div>
+        </div>
+
+        <div class="panel queue-panel">
+          <div class="queue-header">
+            <div class="tab-strip">
+              <button class="tab active" data-tab="emergency">
+                Emergency Queue <span class="badge" id="tabCountEmergency">0</span>
+              </button>
+              <button class="tab" data-tab="registration">
+                Registration Desk <span class="badge" id="tabCountRegistration">0</span>
+              </button>
+              <button class="tab" data-tab="history">
+                Treated History <span class="badge" id="tabCountHistory">0</span>
+              </button>
+              <button class="tab" data-tab="cancelled">
+                Cancelled <span class="badge" id="tabCountCancelled">0</span>
+              </button>
+            </div>
+            <div class="queue-actions" id="tabToolbar"></div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead id="tableHead"></thead>
+              <tbody id="tableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel feed-panel">
+          <div class="panel-head compact">
+            <h3>Recent Activity</h3>
+            <span class="tag-pill">Live Feed</span>
+          </div>
+          <ul class="timeline" id="activityList">
+            <li class="tl-empty">Updates will appear here as patients are admitted, treated, or updated.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="editModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-top">
+        <div>
+          <h3>Re-Triage Patient</h3>
+          <p id="editPatientSubtitle" class="modal-desc"></p>
+        </div>
+        <button id="closeModalBtn" class="modal-x" aria-label="Close">&times;</button>
+      </div>
+
+      <form id="editForm">
+        <input type="hidden" id="editPatientId" />
+        <div class="input-group">
+          <label for="editCondition">Medical Condition</label>
+          <input type="text" id="editCondition" required />
+        </div>
+        <div class="input-group">
+          <label for="editPriority">Emergency Level</label>
+          <select id="editPriority" class="select-box">
+            <option value="1">Critical — Immediate Attention</option>
+            <option value="2">High — Urgent</option>
+            <option value="3">Medium — Moderate</option>
+            <option value="4">Low — Minor</option>
+          </select>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="cancelModalBtn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

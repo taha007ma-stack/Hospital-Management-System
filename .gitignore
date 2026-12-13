@@ -1,0 +1,13 @@
+# Compiled binaries
+build/
+*.o
+*.out
+*.exe
+
+# Runtime patient data files
+data/*.txt
+
+# IDE / OS files
+.vscode/
+.DS_Store
+Thumbs.db
