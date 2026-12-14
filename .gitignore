@@ -7,6 +7,9 @@ build/
 # Runtime patient data files
 data/*.txt
 
+# Local PDF report (kept offline)
+docs/Smart_Hospital_Emergency_Queue_Report.pdf
+
 # IDE / OS files
 .vscode/
 .DS_Store
