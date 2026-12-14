@@ -39,9 +39,19 @@
             <button class="f-pill fp-4" data-prio="4">Low <b id="cntLow">0</b></button>
           </div>
 
-          <div class="view-switch">
-            <button class="view-btn active" data-view="table">Table View</button>
-            <button class="view-btn" data-view="cards">Card View</button>
+          <div class="controls-right">
+            <div class="search-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+              </svg>
+              <input type="text" id="pageSearch" placeholder="Search ID (#101), name, condition..." />
+              <button type="button" id="clearPageSearch" class="search-clear hidden">&times;</button>
+            </div>
+
+            <div class="view-switch">
+              <button class="view-btn active" data-view="table">Table View</button>
+              <button class="view-btn" data-view="cards">Card View</button>
+            </div>
           </div>
         </div>
 

@@ -2,6 +2,7 @@ const App = {
   page: document.body.dataset.page || "overview",
   state: null,
   filterPriority: 0,
+  searchQuery: "",
   latestFirst: false,
   queueView: localStorage.getItem("hospital-queue-view") || "table",
   pickedLevel: 1,
@@ -25,6 +26,7 @@ const App = {
       { id: "registration", href: "/registration", label: "Registration Desk", badgeId: "navRegistration", icon: `<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>` },
       { id: "history", href: "/history", label: "Treated History", badgeId: "navHistory", icon: `<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>` },
       { id: "cancelled", href: "/cancelled", label: "Cancelled Visits", badgeId: "navCancelled", icon: `<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>` },
+      { id: "doctors", href: "/doctors", label: "On-Duty Doctors", badgeId: "navDoctors", icon: `<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>` },
     ];
 
     sidebar.innerHTML = `
@@ -134,6 +136,7 @@ const App = {
       this.state = await HospitalAPI.getState({
         reverse: this.latestFirst,
         priority: this.filterPriority,
+        q: this.searchQuery,
       });
       this.syncSidebarBadges();
       this.renderPage();
@@ -147,6 +150,7 @@ const App = {
       const data = await HospitalAPI.post(endpoint, fields, {
         reverse: this.latestFirst,
         priority: this.filterPriority,
+        q: this.searchQuery,
       });
       if (data.state) {
         this.state = data.state;
@@ -174,6 +178,7 @@ const App = {
     setBadge("navRegistration", s.registrationCount);
     setBadge("navHistory", s.treatedCount);
     setBadge("navCancelled", s.cancelledCount);
+    setBadge("navDoctors", s.doctorCount);
   },
 
   bindModal() {
@@ -262,6 +267,44 @@ const App = {
     document.getElementById("restoreLastBtn")?.addEventListener("click", () => {
       this.action("/api/undo");
     });
+
+    const searchInput = document.getElementById("pageSearch");
+    const clearBtn = document.getElementById("clearPageSearch");
+    if (searchInput) {
+      searchInput.addEventListener("input", (e) => {
+        this.searchQuery = e.target.value;
+        clearBtn?.classList.toggle("hidden", !this.searchQuery.trim());
+        this.load();
+      });
+      clearBtn?.addEventListener("click", () => {
+        this.searchQuery = "";
+        searchInput.value = "";
+        clearBtn.classList.add("hidden");
+        this.load();
+      });
+    }
+
+    document.getElementById("rotateDoctorBtn")?.addEventListener("click", () => {
+      this.action("/api/doctors/rotate");
+    });
+
+    const docForm = document.getElementById("doctorForm");
+    if (docForm) {
+      docForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const ok = await this.action("/api/doctors/add", {
+          id: document.getElementById("docId").value.trim(),
+          name: document.getElementById("docName").value.trim(),
+          specialty: document.getElementById("docSpecialty").value.trim(),
+          shift: document.getElementById("docShift").value,
+        });
+        if (ok) {
+          document.getElementById("docName").value = "";
+          document.getElementById("docSpecialty").value = "";
+          if (this.state) document.getElementById("docId").value = this.state.stats.nextDoctorId;
+        }
+      });
+    }
 
     // Admit page form & live slip preview
     if (this.page === "admit") {
@@ -356,6 +399,7 @@ const App = {
     else if (this.page === "registration") this.renderRegistration();
     else if (this.page === "history") this.renderHistory();
     else if (this.page === "cancelled") this.renderCancelled();
+    else if (this.page === "doctors") this.renderDoctors();
   },
 
   renderOverview() {
@@ -634,6 +678,58 @@ const App = {
         <td class="time-txt">${esc(p.arrivalTime)}</td>
       </tr>
     `).join("");
+  },
+
+  renderDoctors() {
+    const docs = this.state.doctors || [];
+    const cur = this.state.currentDoctor;
+    const docIdInput = document.getElementById("docId");
+    if (docIdInput && !docIdInput.value) {
+      docIdInput.value = this.state.stats.nextDoctorId;
+    }
+
+    const title = document.getElementById("curDocTitle");
+    const sub = document.getElementById("curDocSub");
+    const total = document.getElementById("docTotalLabel");
+    const tbody = document.getElementById("doctorsBody");
+
+    if (total) total.textContent = `${docs.length} doctor${docs.length === 1 ? "" : "s"}`;
+
+    if (cur) {
+      if (title) title.textContent = `Currently On Duty: ${cur.name} (#${cur.id})`;
+      if (sub) sub.textContent = `${cur.specialty} • ${cur.shift} Shift • ${cur.treatedCount} patients treated`;
+    } else {
+      if (title) title.textContent = "No Doctor Currently On Duty";
+      if (sub) sub.textContent = "Add a doctor to start the shift rotation.";
+    }
+
+    if (!docs.length) {
+      tbody.innerHTML = `<tr><td colspan="6">${this.emptyBlock("No doctors in roster", "Add an emergency physician using the form on the right.")}</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = docs.map((d) => `
+      <tr>
+        <td>
+          <div class="patient-cell">
+            <div class="avatar ${d.onDuty ? "av-Low" : "av-Medium"}">${esc(initialsOf(d.name.replace(/^Dr\.\s*/i, "")))}</div>
+            <div>
+              <div class="p-name">${esc(d.name)}</div>
+              <div class="p-meta">ID #${d.id}</div>
+            </div>
+          </div>
+        </td>
+        <td>${esc(d.specialty)}</td>
+        <td>${esc(d.shift)}</td>
+        <td><strong>${d.treatedCount}</strong></td>
+        <td><span class="sev-badge ${d.onDuty ? "sev-Low" : "sev-Medium"}">${d.onDuty ? "On Duty" : "Up Next"}</span></td>
+        <td><button class="btn btn-danger" data-remove-doc="${d.id}">Remove</button></td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll("[data-remove-doc]").forEach((btn) => {
+      btn.addEventListener("click", () => this.action("/api/doctors/remove", { id: btn.dataset.removeDoc }));
+    });
   },
 
   patientCell(p) {

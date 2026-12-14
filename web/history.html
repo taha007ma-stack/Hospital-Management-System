@@ -36,7 +36,16 @@
             <button id="sortArrivalBtn" class="btn btn-outline btn-sm">Sort by Arrival</button>
             <button id="toggleOrderBtn" class="btn btn-soft btn-sm">Order: Oldest First</button>
           </div>
-          <span class="p-meta" id="historyTotalLabel">0 records</span>
+          <div class="controls-right">
+            <div class="search-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+              </svg>
+              <input type="text" id="pageSearch" placeholder="Search history by ID, name..." />
+              <button type="button" id="clearPageSearch" class="search-clear hidden">&times;</button>
+            </div>
+            <span class="p-meta" id="historyTotalLabel">0 records</span>
+          </div>
         </div>
 
         <div class="card card-flush">

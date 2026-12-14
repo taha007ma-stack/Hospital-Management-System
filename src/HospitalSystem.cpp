@@ -44,22 +44,46 @@ static std::string patientJson(const Patient& p, int pos = -1) {
     return out.str();
 }
 
-static bool matchesFilter(const Patient& p, const std::string& lowerQuery, int prioFilter) {
+static std::string doctorJson(const Doctor& d, bool active) {
+    std::ostringstream out;
+    out << "{\"id\":" << d.id
+        << ",\"name\":\"" << escapeJson(d.name) << "\""
+        << ",\"specialty\":\"" << escapeJson(d.specialty) << "\""
+        << ",\"shift\":\"" << escapeJson(d.shift) << "\""
+        << ",\"treatedCount\":" << d.treatedCount
+        << ",\"onDuty\":" << (active ? "true" : "false")
+        << "}";
+    return out.str();
+}
+
+static bool matchesFilter(const Patient& p, const std::string& rawQuery, int prioFilter) {
     if (prioFilter >= 1 && prioFilter <= 4 && static_cast<int>(p.priority) != prioFilter) {
         return false;
     }
-    if (lowerQuery.empty()) return true;
+    std::string q = rawQuery;
+    while (!q.empty() && (q.front() == ' ' || q.front() == '#')) q.erase(q.begin());
+    while (!q.empty() && q.back() == ' ') q.pop_back();
+    if (q.empty()) return true;
 
-    if (std::to_string(p.id).find(lowerQuery) != std::string::npos) return true;
-    if (toLowerText(p.name).find(lowerQuery) != std::string::npos) return true;
-    if (toLowerText(p.condition).find(lowerQuery) != std::string::npos) return true;
-    if (toLowerText(levelToString(p.priority)).find(lowerQuery) != std::string::npos) return true;
+    if (std::to_string(p.id).find(q) != std::string::npos) return true;
+    if (toLowerText(p.name).find(q) != std::string::npos) return true;
+    if (toLowerText(p.condition).find(q) != std::string::npos) return true;
+    if (toLowerText(levelToString(p.priority)).find(q) != std::string::npos) return true;
     return false;
 }
 
-HospitalSystem::HospitalSystem(const std::string& activeFile, const std::string& historyFile)
-    : nextArrivalOrder(1), activeFilePath(activeFile), historyFilePath(historyFile) {
+HospitalSystem::HospitalSystem(const std::string& activeFile,
+                               const std::string& historyFile,
+                               const std::string& doctorsFile)
+    : nextArrivalOrder(1), activeFilePath(activeFile),
+      historyFilePath(historyFile), doctorsFilePath(doctorsFile) {
     loadFromFiles();
+    if (doctorRoster.isEmpty()) {
+        doctorRoster.addDoctor(Doctor(201, "Dr. Ayesha Malik", "Emergency Medicine", "Morning", 0));
+        doctorRoster.addDoctor(Doctor(202, "Dr. Usman Tariq", "Cardiology", "Evening", 0));
+        doctorRoster.addDoctor(Doctor(203, "Dr. Sana Raza", "Trauma & Surgery", "Night", 0));
+        saveToFiles();
+    }
 }
 
 bool HospitalSystem::idExists(int id) const {
@@ -134,9 +158,17 @@ ActionResult HospitalSystem::treatNextPatient() {
     }
 
     treatedHistory.append(p);
+
+    Doctor assigned;
+    std::string docSuffix;
+    if (doctorRoster.recordTreatmentAndRotate(assigned)) {
+        docSuffix = " by " + assigned.name;
+    }
+
     saveToFiles();
-    addActivity("Treated " + p.name + " (#" + std::to_string(p.id) + ", " + levelToString(p.priority) + ")");
-    return {true, "Now treating " + p.name + " (" + levelToString(p.priority) + "). Record saved."};
+    addActivity("Treated " + p.name + " (#" + std::to_string(p.id) + ", " +
+                levelToString(p.priority) + ")" + docSuffix);
+    return {true, "Now treating " + p.name + " (" + levelToString(p.priority) + ")" + docSuffix + "."};
 }
 
 ActionResult HospitalSystem::cancelPatient(int id) {
@@ -196,6 +228,39 @@ ActionResult HospitalSystem::sortHistory(const std::string& by) {
     saveToFiles();
     addActivity("Sorted treated records by arrival order");
     return {true, "Treated history sorted by arrival order."};
+}
+
+ActionResult HospitalSystem::addDoctor(int id, const std::string& name,
+                                       const std::string& specialty, const std::string& shift) {
+    if (id <= 0 || name.empty() || specialty.empty() || shift.empty()) {
+        return {false, "Please provide valid doctor ID, name, specialty, and shift."};
+    }
+    if (doctorRoster.idExists(id)) {
+        return {false, "Doctor ID #" + std::to_string(id) + " already exists in rotation."};
+    }
+    doctorRoster.addDoctor(Doctor(id, name, specialty, shift, 0));
+    saveToFiles();
+    addActivity("Added " + name + " (" + specialty + ") to on-duty rotation");
+    return {true, "Added " + name + " to on-duty doctor rotation."};
+}
+
+ActionResult HospitalSystem::removeDoctor(int id) {
+    Doctor removed;
+    if (!doctorRoster.removeById(id, removed)) {
+        return {false, "Doctor ID #" + std::to_string(id) + " not found."};
+    }
+    saveToFiles();
+    addActivity("Removed " + removed.name + " from on-duty rotation");
+    return {true, "Removed " + removed.name + " from rotation."};
+}
+
+ActionResult HospitalSystem::rotateDoctorShift() {
+    Doctor nextDoc;
+    if (!doctorRoster.rotateNext(nextDoc)) {
+        return {false, "No doctors available in rotation."};
+    }
+    addActivity("Rotated duty shift -> " + nextDoc.name + " (" + nextDoc.specialty + ") now on duty");
+    return {true, nextDoc.name + " (" + nextDoc.specialty + ") is now on duty."};
 }
 
 void HospitalSystem::searchByIdConsole(int id) const {
@@ -264,6 +329,10 @@ std::string HospitalSystem::buildStateJson(bool reverseHistory,
     auto regAll = registrationQueue.getAll();
     auto histAll = treatedHistory.getAll(reverseHistory);
     auto cancelledAll = cancelledStack.getAll();
+    auto docsAll = doctorRoster.getAll();
+
+    int nextDocId = 201 + doctorRoster.size();
+    while (doctorRoster.idExists(nextDocId)) nextDocId++;
 
     int cCrit = 0, cHigh = 0, cMed = 0, cLow = 0;
     for (const auto& p : activeAll) {
@@ -280,13 +349,31 @@ std::string HospitalSystem::buildStateJson(bool reverseHistory,
         << "\"registrationCount\":" << registrationQueue.size() << ","
         << "\"treatedCount\":" << treatedHistory.size() << ","
         << "\"cancelledCount\":" << cancelledStack.size() << ","
+        << "\"doctorCount\":" << doctorRoster.size() << ","
         << "\"nextSuggestedId\":" << suggestedId << ","
+        << "\"nextDoctorId\":" << nextDocId << ","
         << "\"breakdown\":{"
         << "\"critical\":" << cCrit << ","
         << "\"high\":" << cHigh << ","
         << "\"medium\":" << cMed << ","
         << "\"low\":" << cLow << "}"
         << "},";
+
+    out << "\"currentDoctor\":";
+    Doctor curDoc;
+    if (doctorRoster.getCurrent(curDoc)) {
+        out << doctorJson(curDoc, true);
+    } else {
+        out << "null";
+    }
+    out << ",";
+
+    out << "\"doctors\":[";
+    for (size_t i = 0; i < docsAll.size(); ++i) {
+        if (i > 0) out << ",";
+        out << doctorJson(docsAll[i], i == 0);
+    }
+    out << "],";
 
     // Next up patient (always unfiltered top of emergency queue)
     out << "\"nextPatient\":";
@@ -386,6 +473,14 @@ void HospitalSystem::saveToFiles() const {
                     << p.arrivalOrder << "|" << p.arrivalTime << "\n";
         }
     }
+
+    std::ofstream docOut(doctorsFilePath);
+    if (docOut.is_open()) {
+        for (const auto& d : doctorRoster.getAll()) {
+            docOut << d.id << "|" << d.name << "|" << d.specialty << "|"
+                   << d.shift << "|" << d.treatedCount << "\n";
+        }
+    }
 }
 
 void HospitalSystem::loadFromFiles() {
@@ -431,6 +526,27 @@ void HospitalSystem::loadFromFiles() {
         Patient p;
         if (parseRecord(line, p)) {
             treatedHistory.append(p);
+        }
+    }
+
+    std::ifstream docIn(doctorsFilePath);
+    while (docIn.is_open() && std::getline(docIn, line)) {
+        if (line.empty()) continue;
+        std::stringstream ss(line);
+        std::string tok;
+        Doctor d;
+        try {
+            if (!std::getline(ss, tok, '|')) continue;
+            d.id = std::stoi(tok);
+            if (!std::getline(ss, d.name, '|')) continue;
+            if (!std::getline(ss, d.specialty, '|')) continue;
+            if (!std::getline(ss, d.shift, '|')) continue;
+            if (std::getline(ss, tok, '|') && !tok.empty()) {
+                d.treatedCount = std::stoi(tok);
+            }
+            doctorRoster.addDoctor(d);
+        } catch (...) {
+            continue;
         }
     }
 }

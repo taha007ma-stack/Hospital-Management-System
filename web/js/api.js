@@ -1,18 +1,20 @@
 const HospitalAPI = {
-  async getState({ reverse = false, priority = 0 } = {}) {
+  async getState({ reverse = false, priority = 0, q = "" } = {}) {
     const params = new URLSearchParams();
     if (reverse) params.set("reverse", "1");
     if (priority > 0) params.set("priority", String(priority));
+    if (q.trim()) params.set("q", q.trim());
 
     const res = await fetch(`/api/state?${params.toString()}`);
     if (!res.ok) throw new Error("Server error");
     return res.json();
   },
 
-  async post(endpoint, fields = {}, { reverse = false, priority = 0 } = {}) {
+  async post(endpoint, fields = {}, { reverse = false, priority = 0, q = "" } = {}) {
     const body = new URLSearchParams(fields);
     if (reverse) body.set("reverse", "1");
     if (priority > 0) body.set("filterPriority", String(priority));
+    if (q.trim()) body.set("q", q.trim());
 
     const res = await fetch(endpoint, {
       method: "POST",

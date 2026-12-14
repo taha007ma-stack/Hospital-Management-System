@@ -413,4 +413,159 @@ public:
     }
 };
 
+struct Doctor {
+    int id;
+    std::string name;
+    std::string specialty;
+    std::string shift;
+    int treatedCount;
+
+    Doctor() : id(0), treatedCount(0) {}
+    Doctor(int id, const std::string& name, const std::string& specialty,
+           const std::string& shift, int treatedCount = 0)
+        : id(id), name(name), specialty(specialty), shift(shift), treatedCount(treatedCount) {}
+};
+
+struct DoctorNode {
+    Doctor data;
+    DoctorNode* next;
+    DoctorNode(const Doctor& d) : data(d), next(nullptr) {}
+};
+
+// Circular linked list for round-robin on-duty doctor shift rotation (tail->next == head)
+class DoctorRotationList {
+private:
+    DoctorNode* tail;
+    DoctorNode* current;
+    int count;
+
+public:
+    DoctorRotationList() : tail(nullptr), current(nullptr), count(0) {}
+    ~DoctorRotationList() { clear(); }
+
+    bool isEmpty() const { return tail == nullptr; }
+    int size() const { return count; }
+
+    bool idExists(int id) const {
+        if (!tail) return false;
+        DoctorNode* curr = tail->next;
+        do {
+            if (curr->data.id == id) return true;
+            curr = curr->next;
+        } while (curr != tail->next);
+        return false;
+    }
+
+    void addDoctor(const Doctor& d) {
+        DoctorNode* node = new DoctorNode(d);
+        if (!tail) {
+            node->next = node;
+            tail = node;
+            current = node;
+        } else {
+            node->next = tail->next;
+            tail->next = node;
+            tail = node;
+        }
+        count++;
+    }
+
+    bool removeById(int id, Doctor& removed) {
+        if (!tail) return false;
+
+        DoctorNode* prev = tail;
+        DoctorNode* curr = tail->next;
+
+        do {
+            if (curr->data.id == id) {
+                removed = curr->data;
+                if (curr == tail && curr->next == tail) {
+                    delete curr;
+                    tail = nullptr;
+                    current = nullptr;
+                } else {
+                    prev->next = curr->next;
+                    if (curr == tail) tail = prev;
+                    if (curr == current) current = curr->next;
+                    delete curr;
+                }
+                count--;
+                return true;
+            }
+            prev = curr;
+            curr = curr->next;
+        } while (curr != tail->next);
+
+        return false;
+    }
+
+    bool rotateNext(Doctor& nextDoc) {
+        if (!current) return false;
+        current = current->next;
+        nextDoc = current->data;
+        return true;
+    }
+
+    bool getCurrent(Doctor& out) const {
+        if (!current) return false;
+        out = current->data;
+        return true;
+    }
+
+    bool recordTreatmentAndRotate(Doctor& assigned) {
+        if (!current) return false;
+        current->data.treatedCount++;
+        assigned = current->data;
+        current = current->next;
+        return true;
+    }
+
+    std::vector<Doctor> getAll() const {
+        std::vector<Doctor> list;
+        if (!tail) return list;
+        DoctorNode* start = current ? current : tail->next;
+        DoctorNode* curr = start;
+        do {
+            list.push_back(curr->data);
+            curr = curr->next;
+        } while (curr != start);
+        return list;
+    }
+
+    void display() const {
+        if (!tail) {
+            std::cout << "  No doctors currently on duty.\n";
+            return;
+        }
+        std::cout << std::left << std::setw(8) << "ID" << std::setw(22) << "Doctor Name"
+                  << std::setw(22) << "Specialty" << std::setw(14) << "Shift"
+                  << std::setw(10) << "Treated" << "Status\n";
+        std::cout << std::string(86, '-') << "\n";
+
+        auto docs = getAll();
+        for (size_t i = 0; i < docs.size(); ++i) {
+            std::cout << std::left << std::setw(8) << docs[i].id
+                      << std::setw(22) << docs[i].name
+                      << std::setw(22) << docs[i].specialty
+                      << std::setw(14) << docs[i].shift
+                      << std::setw(10) << docs[i].treatedCount
+                      << (i == 0 ? "[ON DUTY NOW]" : "Up Next") << "\n";
+        }
+    }
+
+    void clear() {
+        if (!tail) return;
+        DoctorNode* head = tail->next;
+        tail->next = nullptr;
+        while (head) {
+            DoctorNode* temp = head;
+            head = head->next;
+            delete temp;
+        }
+        tail = nullptr;
+        current = nullptr;
+        count = 0;
+    }
+};
+
 #endif

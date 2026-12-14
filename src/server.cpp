@@ -270,6 +270,12 @@ int main(int argc, char* argv[]) {
                     sendHttp(fd, "200 OK", "text/html; charset=utf-8", html);
                 else
                     sendHttp(fd, "404 Not Found", "text/plain", "Page not found");
+            } else if (method == "GET" && (path == "/doctors" || path == "/doctors.html")) {
+                std::string html;
+                if (loadFile("web/doctors.html", html))
+                    sendHttp(fd, "200 OK", "text/html; charset=utf-8", html);
+                else
+                    sendHttp(fd, "404 Not Found", "text/plain", "Page not found");
             } else if (method == "GET" && (path == "/css/style.css" || path == "/style.css")) {
                 std::string css;
                 if (loadFile("web/css/style.css", css))
@@ -326,6 +332,17 @@ int main(int argc, char* argv[]) {
                 sendHttp(fd, "200 OK", "application/json", jsonReply(r, hospital, rev, search, pFilter));
             } else if (method == "POST" && path == "/api/history/sort") {
                 ActionResult r = hospital.sortHistory(getStrParam(b, "mode"));
+                sendHttp(fd, "200 OK", "application/json", jsonReply(r, hospital, rev, search, pFilter));
+            } else if (method == "POST" && path == "/api/doctors/add") {
+                ActionResult r = hospital.addDoctor(
+                    getIntParam(b, "id"), getStrParam(b, "name"),
+                    getStrParam(b, "specialty"), getStrParam(b, "shift"));
+                sendHttp(fd, "200 OK", "application/json", jsonReply(r, hospital, rev, search, pFilter));
+            } else if (method == "POST" && path == "/api/doctors/remove") {
+                ActionResult r = hospital.removeDoctor(getIntParam(b, "id"));
+                sendHttp(fd, "200 OK", "application/json", jsonReply(r, hospital, rev, search, pFilter));
+            } else if (method == "POST" && path == "/api/doctors/rotate") {
+                ActionResult r = hospital.rotateDoctorShift();
                 sendHttp(fd, "200 OK", "application/json", jsonReply(r, hospital, rev, search, pFilter));
             } else {
                 sendHttp(fd, "404 Not Found", "application/json", "{\"ok\":false,\"message\":\"Not found\"}");

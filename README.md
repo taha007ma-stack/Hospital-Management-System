@@ -21,7 +21,7 @@ A C++ Data Structures and Algorithms (DSA) project to manage hospital emergency 
 Hospital-Management-System/
 ├── include/      # Header files (.h): Patient, DataStructures, HospitalSystem
 ├── src/          # Source files (.cpp): HospitalSystem, main (CLI), server (Web)
-├── web/          # Multi-page Web UI (index, queue, admit, registration, history, cancelled)
+├── web/          # Multi-page Web UI (index, queue, admit, registration, history, cancelled, doctors)
 │   ├── css/      # Clinical UI stylesheet (style.css)
 │   └── js/       # Modular API & UI scripts (api.js, app.js)
 ├── data/         # Saved patient records and treatment history
@@ -31,10 +31,11 @@ Hospital-Management-System/
 ```
 
 ## DSA Concepts Implemented (From Scratch in C++)
-- **Priority Queue (Singly Linked List):** Emergency patient triage
-- **Queue (FIFO Singly Linked List):** Routine registration desk
-- **Doubly Linked List:** Treated patient records with forward/reverse traversal and Bubble Sort
-- **Stack (LIFO Singly Linked List):** Recently cancelled visits with restore support
+- **Singly Linked List (Priority Queue):** `EmergencyPriorityQueue` — Emergency patient triage (`Critical`, `High`, `Medium`, `Low`)
+- **Doubly Linked List:** `PatientHistoryList` — Treated patient records with forward/reverse traversal and Bubble Sort
+- **Circular Linked List:** `DoctorRotationList` — Round-robin on-duty doctor shift rotation (`tail->next == head`)
+- **Queue (FIFO Singly Linked List):** `RegistrationQueue` — Routine check-in desk
+- **Stack (LIFO Singly Linked List):** `CancelledStack` — Recently cancelled visits with instant restore
 - **Searching, Sorting, File Handling & OOP**
 
 ## How to Build & Run

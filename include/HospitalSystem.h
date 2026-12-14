@@ -17,10 +17,12 @@ private:
     RegistrationQueue registrationQueue;
     PatientHistoryList treatedHistory;
     CancelledStack cancelledStack;
+    DoctorRotationList doctorRoster;
 
     int nextArrivalOrder;
     std::string activeFilePath;
     std::string historyFilePath;
+    std::string doctorsFilePath;
     std::vector<std::string> activityLog;
 
     bool idExists(int id) const;
@@ -28,7 +30,8 @@ private:
 
 public:
     HospitalSystem(const std::string& activeFile = "data/active_patients.txt",
-                   const std::string& historyFile = "data/treated_history.txt");
+                   const std::string& historyFile = "data/treated_history.txt",
+                   const std::string& doctorsFile = "data/doctors.txt");
 
     // Core operations (used by both console app and web server)
     ActionResult admitEmergency(int id, const std::string& name, int age,
@@ -42,6 +45,12 @@ public:
     ActionResult updateWaitingPatient(int id, const std::string& newCondition, EmergencyLevel newPriority);
     ActionResult sortHistory(const std::string& by);
 
+    // Doctor shift rotation operations (Circular Linked List)
+    ActionResult addDoctor(int id, const std::string& name,
+                           const std::string& specialty, const std::string& shift);
+    ActionResult removeDoctor(int id);
+    ActionResult rotateDoctorShift();
+
     // Console helpers
     void searchByIdConsole(int id) const;
     void searchByNameConsole(const std::string& query) const;
@@ -49,6 +58,7 @@ public:
     void showRegistrationQueue() const { registrationQueue.display(); }
     void showTreatedHistory(bool reverse = false) const { treatedHistory.display(reverse); }
     void showCancelled() const { cancelledStack.display(); }
+    void showDoctors() const { doctorRoster.display(); }
     void showSummary() const;
 
     // Web serialization & export
