@@ -239,19 +239,55 @@ int main(int argc, char* argv[]) {
                 if (loadFile("web/index.html", html))
                     sendHttp(fd, "200 OK", "text/html; charset=utf-8", html);
                 else
-                    sendHttp(fd, "404 Not Found", "text/plain", "index.html missing");
-            } else if (method == "GET" && path == "/style.css") {
+                    sendHttp(fd, "404 Not Found", "text/plain", "Page not found");
+            } else if (method == "GET" && (path == "/queue" || path == "/queue.html")) {
+                std::string html;
+                if (loadFile("web/queue.html", html))
+                    sendHttp(fd, "200 OK", "text/html; charset=utf-8", html);
+                else
+                    sendHttp(fd, "404 Not Found", "text/plain", "Page not found");
+            } else if (method == "GET" && (path == "/admit" || path == "/admit.html")) {
+                std::string html;
+                if (loadFile("web/admit.html", html))
+                    sendHttp(fd, "200 OK", "text/html; charset=utf-8", html);
+                else
+                    sendHttp(fd, "404 Not Found", "text/plain", "Page not found");
+            } else if (method == "GET" && (path == "/registration" || path == "/registration.html")) {
+                std::string html;
+                if (loadFile("web/registration.html", html))
+                    sendHttp(fd, "200 OK", "text/html; charset=utf-8", html);
+                else
+                    sendHttp(fd, "404 Not Found", "text/plain", "Page not found");
+            } else if (method == "GET" && (path == "/history" || path == "/history.html")) {
+                std::string html;
+                if (loadFile("web/history.html", html))
+                    sendHttp(fd, "200 OK", "text/html; charset=utf-8", html);
+                else
+                    sendHttp(fd, "404 Not Found", "text/plain", "Page not found");
+            } else if (method == "GET" && (path == "/cancelled" || path == "/cancelled.html")) {
+                std::string html;
+                if (loadFile("web/cancelled.html", html))
+                    sendHttp(fd, "200 OK", "text/html; charset=utf-8", html);
+                else
+                    sendHttp(fd, "404 Not Found", "text/plain", "Page not found");
+            } else if (method == "GET" && (path == "/css/style.css" || path == "/style.css")) {
                 std::string css;
-                if (loadFile("web/style.css", css))
+                if (loadFile("web/css/style.css", css))
                     sendHttp(fd, "200 OK", "text/css; charset=utf-8", css);
                 else
-                    sendHttp(fd, "404 Not Found", "text/plain", "style.css missing");
-            } else if (method == "GET" && path == "/app.js") {
+                    sendHttp(fd, "404 Not Found", "text/plain", "Stylesheet missing");
+            } else if (method == "GET" && path == "/js/api.js") {
                 std::string js;
-                if (loadFile("web/app.js", js))
+                if (loadFile("web/js/api.js", js))
                     sendHttp(fd, "200 OK", "application/javascript; charset=utf-8", js);
                 else
-                    sendHttp(fd, "404 Not Found", "text/plain", "app.js missing");
+                    sendHttp(fd, "404 Not Found", "text/plain", "Script missing");
+            } else if (method == "GET" && (path == "/js/app.js" || path == "/app.js")) {
+                std::string js;
+                if (loadFile("web/js/app.js", js))
+                    sendHttp(fd, "200 OK", "application/javascript; charset=utf-8", js);
+                else
+                    sendHttp(fd, "404 Not Found", "text/plain", "Script missing");
             } else if (method == "GET" && path == "/api/state") {
                 sendHttp(fd, "200 OK", "application/json",
                          hospital.buildStateJson(rev, search, pFilter));

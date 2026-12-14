@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cancelled Visits — Smart Hospital</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body data-page="cancelled">
+  <div class="app-frame">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="sb-backdrop" id="sbBackdrop"></div>
+
+    <div class="main-wrap">
+      <div class="mobile-bar">
+        <strong>Smart Hospital</strong>
+        <button id="mobileMenuBtn" class="menu-toggle">Menu</button>
+      </div>
+
+      <main class="page-content">
+        <header class="page-header">
+          <div>
+            <div class="page-eyebrow">Visit Recovery</div>
+            <h1>Cancelled Visits</h1>
+            <p class="page-desc">Recently removed emergency visits that can be restored back to the queue.</p>
+          </div>
+          <div class="header-actions">
+            <button id="restoreLastBtn" class="btn btn-primary">Restore Last Cancelled</button>
+          </div>
+        </header>
+
+        <div class="action-banner">
+          <div>
+            <div class="ab-title">Instant Recovery</div>
+            <div class="ab-sub" id="cancelNextText">Loading cancelled visits...</div>
+          </div>
+          <a href="/queue" class="card-link">Back to Emergency Queue &rarr;</a>
+        </div>
+
+        <div class="card card-flush">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Patient</th>
+                  <th>Medical Condition</th>
+                  <th>Severity</th>
+                  <th>Arrived</th>
+                </tr>
+              </thead>
+              <tbody id="cancelledBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

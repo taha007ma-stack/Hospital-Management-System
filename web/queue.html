@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emergency Queue — Smart Hospital</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body data-page="queue">
+  <div class="app-frame">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="sb-backdrop" id="sbBackdrop"></div>
+
+    <div class="main-wrap">
+      <div class="mobile-bar">
+        <strong>Smart Hospital</strong>
+        <button id="mobileMenuBtn" class="menu-toggle">Menu</button>
+      </div>
+
+      <main class="page-content">
+        <header class="page-header">
+          <div>
+            <div class="page-eyebrow">Active Triage</div>
+            <h1>Emergency Queue</h1>
+            <p class="page-desc">Patients ordered automatically by medical severity and arrival time.</p>
+          </div>
+          <div class="header-actions">
+            <a href="/admit" class="btn btn-outline">+ Admit Patient</a>
+            <button id="treatNextBtn" class="btn btn-success">Call &amp; Treat Next Patient</button>
+          </div>
+        </header>
+
+        <div class="controls-bar">
+          <div class="filter-pills">
+            <button class="f-pill active" data-prio="0">All Levels</button>
+            <button class="f-pill fp-1" data-prio="1">Critical <b id="cntCrit">0</b></button>
+            <button class="f-pill fp-2" data-prio="2">High <b id="cntHigh">0</b></button>
+            <button class="f-pill fp-3" data-prio="3">Medium <b id="cntMed">0</b></button>
+            <button class="f-pill fp-4" data-prio="4">Low <b id="cntLow">0</b></button>
+          </div>
+
+          <div class="view-switch">
+            <button class="view-btn active" data-view="table">Table View</button>
+            <button class="view-btn" data-view="cards">Card View</button>
+          </div>
+        </div>
+
+        <div class="card card-flush" id="queueTableWrap">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pos</th>
+                  <th>Patient</th>
+                  <th>Medical Condition</th>
+                  <th>Severity</th>
+                  <th>Arrived</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="queueBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="cards-grid hidden" id="queueCardsWrap"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="editModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Re-Triage Patient</h3>
+          <p id="editPatientSubtitle" class="modal-sub"></p>
+        </div>
+        <button id="closeModalBtn" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+      <form id="editForm">
+        <input type="hidden" id="editPatientId" />
+        <div class="field">
+          <label for="editCondition">Updated Medical Condition</label>
+          <input type="text" id="editCondition" required />
+        </div>
+        <div class="field">
+          <label for="editPriority">Updated Emergency Level</label>
+          <select id="editPriority" class="select-field">
+            <option value="1">Critical — Immediate Attention</option>
+            <option value="2">High — Urgent</option>
+            <option value="3">Medium — Moderate</option>
+            <option value="4">Low — Minor</option>
+          </select>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="cancelModalBtn" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admit Patient — Smart Hospital</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body data-page="admit">
+  <div class="app-frame">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="sb-backdrop" id="sbBackdrop"></div>
+
+    <div class="main-wrap">
+      <div class="mobile-bar">
+        <strong>Smart Hospital</strong>
+        <button id="mobileMenuBtn" class="menu-toggle">Menu</button>
+      </div>
+
+      <main class="page-content">
+        <header class="page-header">
+          <div>
+            <div class="page-eyebrow">Intake &amp; Assessment</div>
+            <h1>Admit New Patient</h1>
+            <p class="page-desc">Register patient details and assign an emergency urgency level.</p>
+          </div>
+          <div class="header-actions">
+            <a href="/queue" class="btn btn-outline">View Emergency Queue</a>
+          </div>
+        </header>
+
+        <section class="admit-grid">
+          <div class="card">
+            <div class="card-head">
+              <h2>Patient Information</h2>
+              <span class="p-meta">All fields required</span>
+            </div>
+
+            <form id="admitForm" autocomplete="off">
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="patientId">Patient ID</label>
+                  <input type="number" id="patientId" min="1" required placeholder="101" />
+                </div>
+                <div class="field">
+                  <label for="patientAge">Age (Years)</label>
+                  <input type="number" id="patientAge" min="1" max="130" required placeholder="35" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="patientName">Full Name</label>
+                <input type="text" id="patientName" required placeholder="e.g. Sara Ahmed" />
+              </div>
+
+              <div class="field">
+                <label for="patientCondition">Medical Condition / Symptoms</label>
+                <input type="text" id="patientCondition" required placeholder="Describe primary symptoms or injury" />
+                <div class="presets">
+                  <button type="button" class="preset-btn" data-cond="Chest Pain / Cardiac" data-lvl="1">Chest Pain</button>
+                  <button type="button" class="preset-btn" data-cond="Severe Breathing Difficulty" data-lvl="1">Breathing Issue</button>
+                  <button type="button" class="preset-btn" data-cond="Head Trauma" data-lvl="1">Head Trauma</button>
+                  <button type="button" class="preset-btn" data-cond="Bone Fracture" data-lvl="2">Fracture</button>
+                  <button type="button" class="preset-btn" data-cond="High Fever" data-lvl="3">High Fever</button>
+                  <button type="button" class="preset-btn" data-cond="Minor Cut / Sprain" data-lvl="4">Minor Injury</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Emergency Severity Level</label>
+                <div class="triage-levels">
+                  <button type="button" class="t-level tl-1 selected" data-val="1">
+                    <span class="tl-stripe"></span>
+                    <span><b>Critical</b><small>Life-threatening, immediate care</small></span>
+                  </button>
+                  <button type="button" class="t-level tl-2" data-val="2">
+                    <span class="tl-stripe"></span>
+                    <span><b>High</b><small>Urgent trauma or severe pain</small></span>
+                  </button>
+                  <button type="button" class="t-level tl-3" data-val="3">
+                    <span class="tl-stripe"></span>
+                    <span><b>Medium</b><small>Stable, needs timely evaluation</small></span>
+                  </button>
+                  <button type="button" class="t-level tl-4" data-val="4">
+                    <span class="tl-stripe"></span>
+                    <span><b>Low</b><small>Minor non-urgent symptoms</small></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="admit-actions">
+                <button type="submit" class="btn btn-primary btn-lg">Admit to Emergency Queue</button>
+                <button type="button" id="admitRegBtn" class="btn btn-soft btn-lg">Send to Registration Desk</button>
+              </div>
+            </form>
+          </div>
+
+          <div>
+            <div class="slip-card">
+              <div class="slip-banner lv-1" id="slipBanner">
+                <div>
+                  <div class="slip-label">Live Triage Slip Preview</div>
+                  <div class="slip-level" id="slipLevel">Critical — Immediate</div>
+                </div>
+                <span class="slip-id" id="slipId">#101</span>
+              </div>
+              <div class="slip-body">
+                <div class="slip-row">
+                  <span class="slip-key">Patient Name</span>
+                  <span class="slip-val" id="slipName">Patient Name</span>
+                </div>
+                <div class="slip-row">
+                  <span class="slip-key">Age</span>
+                  <span class="slip-val" id="slipAge">--</span>
+                </div>
+                <div class="slip-row">
+                  <span class="slip-key">Condition</span>
+                  <span class="slip-val" id="slipCondition">Not specified yet</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="guide-card">
+              <h4>Triage Routing Guide</h4>
+              <ul>
+                <li><strong>Emergency Queue:</strong> Immediately prioritizes Critical &amp; High cases ahead of routine patients.</li>
+                <li><strong>Registration Desk:</strong> Holds routine walk-in patients in arrival order until moved to triage.</li>
+                <li><strong>Re-Triage Anytime:</strong> If a waiting patient's condition changes, escalate them on the Emergency Queue page.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

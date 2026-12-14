@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registration Desk — Smart Hospital</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body data-page="registration">
+  <div class="app-frame">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="sb-backdrop" id="sbBackdrop"></div>
+
+    <div class="main-wrap">
+      <div class="mobile-bar">
+        <strong>Smart Hospital</strong>
+        <button id="mobileMenuBtn" class="menu-toggle">Menu</button>
+      </div>
+
+      <main class="page-content">
+        <header class="page-header">
+          <div>
+            <div class="page-eyebrow">Front Desk Intake</div>
+            <h1>Registration Desk</h1>
+            <p class="page-desc">Walk-in patients waiting in arrival order before entering emergency triage.</p>
+          </div>
+          <div class="header-actions">
+            <a href="/admit" class="btn btn-outline">+ Check In Patient</a>
+            <button id="processRegBtn" class="btn btn-primary">Move Next to Emergency Queue</button>
+          </div>
+        </header>
+
+        <div class="action-banner">
+          <div>
+            <div class="ab-title">Check-in Processing</div>
+            <div class="ab-sub" id="regNextText">Loading waiting list...</div>
+          </div>
+          <a href="/queue" class="card-link">View Emergency Queue &rarr;</a>
+        </div>
+
+        <div class="card card-flush">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pos</th>
+                  <th>Patient</th>
+                  <th>Medical Condition</th>
+                  <th>Assigned Severity</th>
+                  <th>Checked In</th>
+                </tr>
+              </thead>
+              <tbody id="regBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

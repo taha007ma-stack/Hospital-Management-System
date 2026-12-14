@@ -21,7 +21,9 @@ A C++ Data Structures and Algorithms (DSA) project to manage hospital emergency 
 Hospital-Management-System/
 ├── include/      # Header files (.h): Patient, DataStructures, HospitalSystem
 ├── src/          # Source files (.cpp): HospitalSystem, main (CLI), server (Web)
-├── web/          # Web Dashboard UI (index.html, style.css, app.js)
+├── web/          # Multi-page Web UI (index, queue, admit, registration, history, cancelled)
+│   ├── css/      # Clinical UI stylesheet (style.css)
+│   └── js/       # Modular API & UI scripts (api.js, app.js)
 ├── data/         # Saved patient records and treatment history
 ├── docs/         # Project proposal document
 ├── Makefile      # Build & run targets

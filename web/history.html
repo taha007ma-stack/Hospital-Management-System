@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Treated History — Smart Hospital</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body data-page="history">
+  <div class="app-frame">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="sb-backdrop" id="sbBackdrop"></div>
+
+    <div class="main-wrap">
+      <div class="mobile-bar">
+        <strong>Smart Hospital</strong>
+        <button id="mobileMenuBtn" class="menu-toggle">Menu</button>
+      </div>
+
+      <main class="page-content">
+        <header class="page-header">
+          <div>
+            <div class="page-eyebrow">Clinical Archive</div>
+            <h1>Treated Patient History</h1>
+            <p class="page-desc">Completed visits saved automatically for hospital record keeping.</p>
+          </div>
+          <div class="header-actions">
+            <button id="printBtn" class="btn btn-outline">Print Report</button>
+            <a href="/api/export" class="btn btn-primary" download>Export CSV</a>
+          </div>
+        </header>
+
+        <div class="controls-bar">
+          <div class="filter-pills">
+            <button id="sortPrioBtn" class="btn btn-outline btn-sm">Sort by Severity</button>
+            <button id="sortArrivalBtn" class="btn btn-outline btn-sm">Sort by Arrival</button>
+            <button id="toggleOrderBtn" class="btn btn-soft btn-sm">Order: Oldest First</button>
+          </div>
+          <span class="p-meta" id="historyTotalLabel">0 records</span>
+        </div>
+
+        <div class="card card-flush">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Medical Condition</th>
+                  <th>Severity</th>
+                  <th>Arrived</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
