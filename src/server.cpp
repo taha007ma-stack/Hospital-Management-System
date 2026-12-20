@@ -3,6 +3,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -18,10 +19,6 @@ static int listenFd = -1;
 
 static void onSignal(int) {
     keepRunning = 0;
-    if (listenFd >= 0) {
-        close(listenFd);
-        listenFd = -1;
-    }
 }
 
 static std::string decodeUrl(const std::string& src) {
@@ -77,10 +74,15 @@ static std::string getStrParam(const std::map<std::string, std::string>& m, cons
 
 static std::string escapeMsg(const std::string& s) {
     std::string out;
-    for (char c : s) {
+    out.reserve(s.size() + 8);
+    for (unsigned char uc : s) {
+        char c = static_cast<char>(uc);
         if (c == '"') out += "\\\"";
         else if (c == '\\') out += "\\\\";
         else if (c == '\n') out += "\\n";
+        else if (c == '\r') out += "\\r";
+        else if (c == '\t') out += "\\t";
+        else if (uc < 0x20) continue;
         else out += c;
     }
     return out;
@@ -154,9 +156,12 @@ static bool readRequest(int fd, std::string& method, std::string& target, std::s
 
     while (body.size() < contentLen) {
         ssize_t n = recv(fd, buffer, sizeof(buffer), 0);
-        if (n <= 0) break;
+        if (n <= 0) return false;
         body.append(buffer, static_cast<size_t>(n));
-        if (body.size() > 65536) break;
+        if (body.size() > 65536) return false;
+    }
+    if (contentLen > 0 && body.size() > contentLen) {
+        body.resize(contentLen);
     }
 
     return !method.empty() && !target.empty();
@@ -182,8 +187,12 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    std::signal(SIGINT, onSignal);
-    std::signal(SIGTERM, onSignal);
+    struct sigaction sa{};
+    sa.sa_handler = onSignal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0; // Do not set SA_RESTART so accept() unblocks on signal
+    sigaction(SIGINT, &sa, nullptr);
+    sigaction(SIGTERM, &sa, nullptr);
     std::signal(SIGPIPE, SIG_IGN);
 
     HospitalSystem hospital("data/active_patients.txt", "data/treated_history.txt");
@@ -217,6 +226,11 @@ int main(int argc, char* argv[]) {
         socklen_t len = sizeof(client);
         int fd = accept(listenFd, reinterpret_cast<sockaddr*>(&client), &len);
         if (fd < 0) continue;
+
+        timeval rcvTimeout{};
+        rcvTimeout.tv_sec = 5;
+        rcvTimeout.tv_usec = 0;
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &rcvTimeout, sizeof(rcvTimeout));
 
         std::string method, target, body;
         if (readRequest(fd, method, target, body)) {

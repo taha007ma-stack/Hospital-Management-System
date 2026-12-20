@@ -3,6 +3,17 @@
 #include <iostream>
 #include <sstream>
 
+static std::string sanitizePipe(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (char c : s) {
+        if (c == '|') out += '/';
+        else if (c == '\r' || c == '\n') out += ' ';
+        else out += c;
+    }
+    return out;
+}
+
 static std::string escapeJson(const std::string& s) {
     std::string out;
     out.reserve(s.size() + 8);
@@ -116,7 +127,7 @@ ActionResult HospitalSystem::admitEmergency(int id, const std::string& name, int
         return {false, "Patient ID #" + std::to_string(id) + " is already in use."};
     }
 
-    Patient p(id, name, age, condition, priority, nextArrivalOrder++);
+    Patient p(id, sanitizePipe(name), age, sanitizePipe(condition), priority, nextArrivalOrder++);
     emergencyQueue.enqueue(p);
     saveToFiles();
 
@@ -137,7 +148,7 @@ ActionResult HospitalSystem::addToRegistration(int id, const std::string& name, 
         return {false, "Patient ID #" + std::to_string(id) + " is already in use."};
     }
 
-    Patient p(id, name, age, condition, priority, nextArrivalOrder++);
+    Patient p(id, sanitizePipe(name), age, sanitizePipe(condition), priority, nextArrivalOrder++);
     registrationQueue.enqueue(p);
     addActivity("Checked in " + name + " (#" + std::to_string(id) + ") at Registration Desk");
     return {true, "Added " + name + " to Registration Desk."};
@@ -222,7 +233,7 @@ ActionResult HospitalSystem::updateWaitingPatient(int id, const std::string& new
 
     std::string oldLevel = levelToString(existing.priority);
     if (!newCondition.empty()) {
-        existing.condition = newCondition;
+        existing.condition = sanitizePipe(newCondition);
     }
     existing.priority = newPriority;
 
@@ -256,7 +267,7 @@ ActionResult HospitalSystem::addDoctor(int id, const std::string& name,
     if (doctorRoster.idExists(id)) {
         return {false, "Doctor ID #" + std::to_string(id) + " already exists in rotation."};
     }
-    doctorRoster.addDoctor(Doctor(id, name, specialty, shift, 0));
+    doctorRoster.addDoctor(Doctor(id, sanitizePipe(name), sanitizePipe(specialty), sanitizePipe(shift), 0));
     saveToFiles();
     addActivity("Added " + name + " (" + specialty + ") to on-duty rotation");
     return {true, "Added " + name + " to on-duty doctor rotation."};

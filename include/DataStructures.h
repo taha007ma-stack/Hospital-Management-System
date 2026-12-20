@@ -30,6 +30,8 @@ private:
 
 public:
     EmergencyPriorityQueue() : head(nullptr), count(0) {}
+    EmergencyPriorityQueue(const EmergencyPriorityQueue&) = delete;
+    EmergencyPriorityQueue& operator=(const EmergencyPriorityQueue&) = delete;
     ~EmergencyPriorityQueue() { clear(); }
 
     bool isEmpty() const { return head == nullptr; }
@@ -176,6 +178,8 @@ private:
 
 public:
     RegistrationQueue() : front(nullptr), rear(nullptr), count(0) {}
+    RegistrationQueue(const RegistrationQueue&) = delete;
+    RegistrationQueue& operator=(const RegistrationQueue&) = delete;
     ~RegistrationQueue() { clear(); }
 
     bool isEmpty() const { return front == nullptr; }
@@ -274,6 +278,8 @@ private:
 
 public:
     PatientHistoryList() : head(nullptr), tail(nullptr), count(0) {}
+    PatientHistoryList(const PatientHistoryList&) = delete;
+    PatientHistoryList& operator=(const PatientHistoryList&) = delete;
     ~PatientHistoryList() { clear(); }
 
     bool isEmpty() const { return head == nullptr; }
@@ -387,6 +393,8 @@ private:
 
 public:
     CancelledStack() : top(nullptr), count(0) {}
+    CancelledStack(const CancelledStack&) = delete;
+    CancelledStack& operator=(const CancelledStack&) = delete;
     ~CancelledStack() { clear(); }
 
     bool isEmpty() const { return top == nullptr; }
@@ -471,6 +479,8 @@ private:
 
 public:
     DoctorRotationList() : tail(nullptr), current(nullptr), count(0) {}
+    DoctorRotationList(const DoctorRotationList&) = delete;
+    DoctorRotationList& operator=(const DoctorRotationList&) = delete;
     ~DoctorRotationList() { clear(); }
 
     bool isEmpty() const { return tail == nullptr; }
