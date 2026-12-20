@@ -127,6 +127,36 @@ public:
         }
     }
 
+    // Dynamic SLA Aging: promotes patients who exceed their tier's max wait time
+    std::vector<Patient> applySlaEscalation(long long nowEpoch) {
+        std::vector<Patient> escalated;
+        if (!head) return escalated;
+
+        std::vector<Patient> all = getAll();
+        bool changed = false;
+        for (auto& p : all) {
+            if (p.priority == EmergencyLevel::CRITICAL || p.arrivalEpoch <= 0) continue;
+            long long waited = nowEpoch - p.arrivalEpoch;
+            int threshold = slaThresholdSeconds(p.priority);
+            if (waited >= threshold) {
+                int rank = static_cast<int>(p.priority);
+                if (rank > 1) {
+                    p.priority = intToLevel(rank - 1);
+                    p.slaEscalated = true;
+                    escalated.push_back(p);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            clear();
+            for (const auto& p : all) {
+                enqueue(p);
+            }
+        }
+        return escalated;
+    }
+
     void clear() {
         while (head) {
             ListNode* temp = head;
@@ -519,6 +549,70 @@ public:
         current = current->next;
         return true;
     }
+
+    bool peekMatchedDoctor(const std::string& targetSpecialty, Doctor& out, bool& specialtyMatched) const {
+        specialtyMatched = false;
+        if (!current) return false;
+        DoctorNode* match = findBestDoctorNode(targetSpecialty, specialtyMatched);
+        out = match->data;
+        return true;
+    }
+
+    bool recordMatchedTreatmentAndRotate(const std::string& targetSpecialty,
+                                         Doctor& assigned, bool& specialtyMatched) {
+        specialtyMatched = false;
+        if (!current) return false;
+        DoctorNode* match = findBestDoctorNode(targetSpecialty, specialtyMatched);
+        match->data.treatedCount++;
+        assigned = match->data;
+        if (match == current) {
+            current = current->next;
+        }
+        return true;
+    }
+
+private:
+    DoctorNode* findBestDoctorNode(const std::string& targetSpecialty, bool& specialtyMatched) const {
+        specialtyMatched = false;
+        if (!current) return nullptr;
+
+        int minTreated = current->data.treatedCount;
+        DoctorNode* scan = current;
+        do {
+            if (scan->data.treatedCount < minTreated) {
+                minTreated = scan->data.treatedCount;
+            }
+            scan = scan->next;
+        } while (scan != current);
+
+        std::string targetLower = toLowerText(targetSpecialty);
+        DoctorNode* node = current;
+        do {
+            std::string specLower = toLowerText(node->data.specialty);
+            if (specLower.find(targetLower) != std::string::npos ||
+                targetLower.find(specLower) != std::string::npos) {
+                if (node->data.treatedCount - minTreated < 3) {
+                    specialtyMatched = true;
+                    return node;
+                }
+            }
+            node = node->next;
+        } while (node != current);
+
+        // Fallback to Emergency Medicine generalist if available
+        if (targetLower != "emergency medicine") {
+            node = current;
+            do {
+                if (toLowerText(node->data.specialty).find("emergency") != std::string::npos) {
+                    return node;
+                }
+                node = node->next;
+            } while (node != current);
+        }
+        return current;
+    }
+
+public:
 
     std::vector<Doctor> getAll() const {
         std::vector<Doctor> list;

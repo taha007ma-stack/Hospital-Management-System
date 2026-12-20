@@ -40,6 +40,45 @@ inline std::string currentTimeString() {
     return oss.str();
 }
 
+inline int slaThresholdSeconds(EmergencyLevel level) {
+    switch (level) {
+        case EmergencyLevel::CRITICAL: return 300;   // 5 min
+        case EmergencyLevel::HIGH:     return 900;   // 15 min
+        case EmergencyLevel::MEDIUM:   return 1800;  // 30 min
+        case EmergencyLevel::LOW:      return 3600;  // 60 min
+        default:                       return 3600;
+    }
+}
+
+inline std::string requiredSpecialtyForCondition(const std::string& condition) {
+    std::string c = condition;
+    for (char& ch : c) {
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    }
+    if (c.find("chest") != std::string::npos || c.find("cardiac") != std::string::npos ||
+        c.find("heart") != std::string::npos || c.find("angina") != std::string::npos) {
+        return "Cardiology";
+    }
+    if (c.find("stroke") != std::string::npos || c.find("head") != std::string::npos ||
+        c.find("seizure") != std::string::npos || c.find("neuro") != std::string::npos ||
+        c.find("concussion") != std::string::npos) {
+        return "Neurology";
+    }
+    if (c.find("fracture") != std::string::npos || c.find("bone") != std::string::npos ||
+        c.find("sprain") != std::string::npos || c.find("dislocation") != std::string::npos) {
+        return "Orthopedics";
+    }
+    if (c.find("breath") != std::string::npos || c.find("asthma") != std::string::npos ||
+        c.find("lung") != std::string::npos || c.find("respiratory") != std::string::npos) {
+        return "Pulmonology";
+    }
+    if (c.find("pediatric") != std::string::npos || c.find("child") != std::string::npos ||
+        c.find("infant") != std::string::npos) {
+        return "Pediatrics";
+    }
+    return "Emergency Medicine";
+}
+
 struct Patient {
     int id;
     std::string name;
@@ -48,16 +87,22 @@ struct Patient {
     EmergencyLevel priority;
     int arrivalOrder;
     std::string arrivalTime;
+    long long arrivalEpoch;
+    bool slaEscalated;
 
     Patient()
-        : id(0), age(0), priority(EmergencyLevel::LOW), arrivalOrder(0), arrivalTime("--:--") {}
+        : id(0), age(0), priority(EmergencyLevel::LOW), arrivalOrder(0),
+          arrivalTime("--:--"), arrivalEpoch(static_cast<long long>(std::time(nullptr))),
+          slaEscalated(false) {}
 
     Patient(int id, const std::string& name, int age,
             const std::string& condition, EmergencyLevel priority,
             int arrivalOrder, const std::string& arrivalTime = "")
         : id(id), name(name), age(age), condition(condition),
           priority(priority), arrivalOrder(arrivalOrder),
-          arrivalTime(arrivalTime.empty() ? currentTimeString() : arrivalTime) {}
+          arrivalTime(arrivalTime.empty() ? currentTimeString() : arrivalTime),
+          arrivalEpoch(static_cast<long long>(std::time(nullptr))),
+          slaEscalated(false) {}
 
     void printRow(int pos = -1) const {
         if (pos > 0) {

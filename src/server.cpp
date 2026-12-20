@@ -295,6 +295,7 @@ int main(int argc, char* argv[]) {
                 else
                     sendHttp(fd, "404 Not Found", "text/plain", "Script missing");
             } else if (method == "GET" && path == "/api/state") {
+                hospital.refreshSlaEscalations();
                 sendHttp(fd, "200 OK", "application/json",
                          hospital.buildStateJson(rev, search, pFilter));
             } else if (method == "GET" && path == "/api/export") {

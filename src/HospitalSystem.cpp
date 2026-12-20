@@ -36,7 +36,11 @@ static std::string patientJson(const Patient& p, int pos = -1) {
         << ",\"priority\":\"" << levelToString(p.priority) << "\""
         << ",\"priorityRank\":" << static_cast<int>(p.priority)
         << ",\"arrivalOrder\":" << p.arrivalOrder
-        << ",\"arrivalTime\":\"" << escapeJson(p.arrivalTime) << "\"";
+        << ",\"arrivalTime\":\"" << escapeJson(p.arrivalTime) << "\""
+        << ",\"arrivalEpoch\":" << p.arrivalEpoch
+        << ",\"slaThresholdSec\":" << slaThresholdSeconds(p.priority)
+        << ",\"slaEscalated\":" << (p.slaEscalated ? "true" : "false")
+        << ",\"targetSpecialty\":\"" << escapeJson(requiredSpecialtyForCondition(p.condition)) << "\"";
     if (pos > 0) {
         out << ",\"position\":" << pos;
     }
@@ -151,7 +155,18 @@ ActionResult HospitalSystem::processNextRegistration() {
     return {true, "Moved " + p.name + " into the Emergency Queue."};
 }
 
+void HospitalSystem::refreshSlaEscalations() {
+    auto escalated = emergencyQueue.applySlaEscalation(static_cast<long long>(std::time(nullptr)));
+    if (escalated.empty()) return;
+    for (const auto& p : escalated) {
+        addActivity("SLA Auto-Escalated " + p.name + " (#" + std::to_string(p.id) +
+                    ") to " + levelToString(p.priority));
+    }
+    saveToFiles();
+}
+
 ActionResult HospitalSystem::treatNextPatient() {
+    refreshSlaEscalations();
     Patient p;
     if (!emergencyQueue.dequeue(p)) {
         return {false, "Emergency Queue is currently empty."};
@@ -160,9 +175,12 @@ ActionResult HospitalSystem::treatNextPatient() {
     treatedHistory.append(p);
 
     Doctor assigned;
+    bool specialtyMatched = false;
+    std::string targetSpec = requiredSpecialtyForCondition(p.condition);
     std::string docSuffix;
-    if (doctorRoster.recordTreatmentAndRotate(assigned)) {
-        docSuffix = " by " + assigned.name;
+    if (doctorRoster.recordMatchedTreatmentAndRotate(targetSpec, assigned, specialtyMatched)) {
+        docSuffix = " by " + assigned.name +
+                    (specialtyMatched ? " (" + assigned.specialty + " match)" : "");
     }
 
     saveToFiles();
@@ -384,6 +402,25 @@ std::string HospitalSystem::buildStateJson(bool reverseHistory,
     }
     out << ",";
 
+    out << "\"nextMatchedDoctor\":";
+    if (!activeAll.empty()) {
+        Doctor matchedDoc;
+        bool isSpecMatch = false;
+        std::string targetSpec = requiredSpecialtyForCondition(activeAll[0].condition);
+        if (doctorRoster.peekMatchedDoctor(targetSpec, matchedDoc, isSpecMatch)) {
+            out << "{\"id\":" << matchedDoc.id
+                << ",\"name\":\"" << escapeJson(matchedDoc.name) << "\""
+                << ",\"specialty\":\"" << escapeJson(matchedDoc.specialty) << "\""
+                << ",\"specialtyMatched\":" << (isSpecMatch ? "true" : "false")
+                << ",\"targetSpecialty\":\"" << escapeJson(targetSpec) << "\"}";
+        } else {
+            out << "null";
+        }
+    } else {
+        out << "null";
+    }
+    out << ",";
+
     out << "\"emergencyQueue\":[";
     bool first = true;
     for (size_t i = 0; i < activeAll.size(); ++i) {
@@ -461,7 +498,8 @@ void HospitalSystem::saveToFiles() const {
         for (const auto& p : emergencyQueue.getAll()) {
             activeOut << p.id << "|" << p.name << "|" << p.age << "|"
                       << p.condition << "|" << static_cast<int>(p.priority) << "|"
-                      << p.arrivalOrder << "|" << p.arrivalTime << "\n";
+                      << p.arrivalOrder << "|" << p.arrivalTime << "|"
+                      << p.arrivalEpoch << "|" << (p.slaEscalated ? 1 : 0) << "\n";
         }
     }
 
@@ -470,7 +508,8 @@ void HospitalSystem::saveToFiles() const {
         for (const auto& p : treatedHistory.getAll(false)) {
             histOut << p.id << "|" << p.name << "|" << p.age << "|"
                     << p.condition << "|" << static_cast<int>(p.priority) << "|"
-                    << p.arrivalOrder << "|" << p.arrivalTime << "\n";
+                    << p.arrivalOrder << "|" << p.arrivalTime << "|"
+                    << p.arrivalEpoch << "|" << (p.slaEscalated ? 1 : 0) << "\n";
         }
     }
 
@@ -500,6 +539,16 @@ void HospitalSystem::loadFromFiles() {
             p.arrivalOrder = std::stoi(tok);
             if (!std::getline(ss, p.arrivalTime, '|') || p.arrivalTime.empty()) {
                 p.arrivalTime = "--:--";
+            }
+            if (std::getline(ss, tok, '|') && !tok.empty()) {
+                p.arrivalEpoch = std::stoll(tok);
+            } else {
+                p.arrivalEpoch = static_cast<long long>(std::time(nullptr));
+            }
+            if (std::getline(ss, tok, '|') && !tok.empty()) {
+                p.slaEscalated = (std::stoi(tok) != 0);
+            } else {
+                p.slaEscalated = false;
             }
             if (p.arrivalOrder >= nextArrivalOrder) {
                 nextArrivalOrder = p.arrivalOrder + 1;

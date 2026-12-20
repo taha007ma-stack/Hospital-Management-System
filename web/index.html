@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body data-page="overview">
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
   <div class="app-frame">
     <aside class="sidebar" id="sidebar"></aside>
     <div class="sb-backdrop" id="sbBackdrop"></div>
@@ -17,7 +18,7 @@
         <button id="mobileMenuBtn" class="menu-toggle">Menu</button>
       </div>
 
-      <main class="page-content">
+      <main class="page-content" id="mainContent">
         <header class="page-header">
           <div>
             <div class="page-eyebrow">Emergency Department</div>
@@ -25,8 +26,7 @@
             <p class="page-desc">Live patient triage status, urgency distribution, and department updates.</p>
           </div>
           <div class="header-actions">
-            <div class="clock-pill" id="liveClock">--:--</div>
-            <a href="/admit" class="btn btn-primary">+ Admit Patient</a>
+            <div class="clock-pill" id="liveClock" aria-label="Current time">--:--</div>
           </div>
         </header>
 

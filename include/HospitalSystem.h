@@ -40,6 +40,7 @@ public:
                                    const std::string& condition, EmergencyLevel priority);
     ActionResult processNextRegistration();
     ActionResult treatNextPatient();
+    void refreshSlaEscalations();
     ActionResult cancelPatient(int id);
     ActionResult restoreLastCancelled();
     ActionResult updateWaitingPatient(int id, const std::string& newCondition, EmergencyLevel newPriority);

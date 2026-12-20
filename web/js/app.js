@@ -9,10 +9,13 @@ const App = {
 
   init() {
     this.mountSidebar();
-    this.applyTheme(localStorage.getItem("hospital-theme") === "dark");
+    const savedTheme = localStorage.getItem("hospital-theme");
+    const prefersDark = savedTheme ? savedTheme === "dark" : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    this.applyTheme(Boolean(prefersDark), false);
     this.startClock();
     this.bindModal();
     this.bindPageEvents();
+    this.renderSkeletons();
     this.load();
   },
 
@@ -54,7 +57,7 @@ const App = {
       <nav class="sb-nav">
         <div class="sb-section">Department</div>
         ${nav.map((item) => `
-          <a href="${item.href}" class="nav-item ${this.page === item.id ? "active" : ""}">
+          <a href="${item.href}" class="nav-item ${this.page === item.id ? "active" : ""}" ${this.page === item.id ? 'aria-current="page"' : ""}>
             <span class="nav-item-left">
               <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${item.icon}</svg>
               <span>${item.label}</span>
@@ -96,22 +99,71 @@ const App = {
     const toggle = document.getElementById("mobileMenuBtn");
     const backdrop = document.getElementById("sbBackdrop");
     if (toggle && backdrop) {
-      toggle.addEventListener("click", () => {
-        sidebar.classList.toggle("open");
-        backdrop.classList.toggle("open");
-      });
-      backdrop.addEventListener("click", () => {
+      const closeSidebar = () => {
         sidebar.classList.remove("open");
         backdrop.classList.remove("open");
+        toggle.setAttribute("aria-expanded", "false");
+      };
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.addEventListener("click", () => {
+        const isOpen = sidebar.classList.toggle("open");
+        backdrop.classList.toggle("open", isOpen);
+        toggle.setAttribute("aria-expanded", String(isOpen));
+      });
+      backdrop.addEventListener("click", closeSidebar);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && sidebar.classList.contains("open")) closeSidebar();
       });
     }
   },
 
-  applyTheme(dark) {
+  applyTheme(dark, persist = true) {
     document.body.classList.toggle("dark", dark);
     const label = document.getElementById("themeLabel");
     if (label) label.textContent = dark ? "Light Mode" : "Dark Mode";
-    localStorage.setItem("hospital-theme", dark ? "dark" : "light");
+    if (persist) localStorage.setItem("hospital-theme", dark ? "dark" : "light");
+  },
+
+  renderSkeletons() {
+    const skelRows = (cols) => Array.from({ length: 4 }, () => `
+      <tr><td colspan="${cols}">
+        <div class="skel-row">
+          <div class="skeleton skel-av"></div>
+          <div style="flex:1;">
+            <div class="skeleton skel-line" style="width:42%;"></div>
+            <div class="skeleton skel-line sm"></div>
+          </div>
+        </div>
+      </td></tr>
+    `).join("");
+
+    const map = {
+      overviewQueueBody: 4,
+      queueBody: 6,
+      regBody: 5,
+      historyBody: 4,
+      cancelledBody: 5,
+      doctorsBody: 6,
+    };
+    Object.entries(map).forEach(([id, cols]) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = skelRows(cols);
+    });
+    const spot = document.getElementById("nextSpotlight");
+    if (spot) {
+      spot.innerHTML = `
+        <div>
+          <div class="skeleton skel-line" style="width:160px;height:12px;opacity:.3;"></div>
+          <div class="spot-main" style="margin-top:16px;">
+            <div class="skeleton spot-avatar" style="opacity:.25;"></div>
+            <div style="flex:1;">
+              <div class="skeleton skel-line" style="width:55%;height:18px;opacity:.3;"></div>
+              <div class="skeleton skel-line sm" style="width:75%;opacity:.2;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
   },
 
   startClock() {
@@ -126,9 +178,71 @@ const App = {
       const hc = document.getElementById("liveClock");
       if (sb) sb.textContent = short;
       if (hc) hc.textContent = full;
+      this.refreshLiveWaitLabels();
     };
     tick();
-    setInterval(tick, 30000);
+    setInterval(tick, 15000);
+    setInterval(() => {
+      const modalOpen = !document.getElementById("editModal")?.classList.contains("hidden");
+      const tag = document.activeElement?.tagName;
+      if (!modalOpen && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        this.load();
+      }
+    }, 10000);
+  },
+
+  formatWaitTime(arrivalEpoch) {
+    if (!arrivalEpoch) return "0m";
+    const sec = Math.max(0, Math.floor(Date.now() / 1000) - Number(arrivalEpoch));
+    if (sec < 60) return "< 1m";
+    const mins = Math.floor(sec / 60);
+    if (mins < 60) return `${mins}m`;
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return `${hrs}h ${String(rem).padStart(2, "0")}m`;
+  },
+
+  slaBadgeHtml(p) {
+    const sec = Math.max(0, Math.floor(Date.now() / 1000) - Number(p.arrivalEpoch || 0));
+    const thresh = Number(p.slaThresholdSec || 1800);
+    const waitTxt = this.formatWaitTime(p.arrivalEpoch);
+    let cls = "sla-ok";
+    let label = `${waitTxt} wait`;
+    if (p.slaEscalated) {
+      cls = "sla-esc";
+      label = `${waitTxt} • Escalated`;
+    } else if (sec >= thresh) {
+      cls = "sla-breach";
+      label = `${waitTxt} • SLA`;
+    } else if (sec >= thresh * 0.7) {
+      cls = "sla-warn";
+      label = `${waitTxt} • Near SLA`;
+    }
+    return `<span class="sla-pill ${cls}" data-wait-epoch="${p.arrivalEpoch || 0}" data-sla-thresh="${thresh}" data-sla-esc="${p.slaEscalated ? "1" : "0"}">${label}</span>`;
+  },
+
+  refreshLiveWaitLabels() {
+    document.querySelectorAll("[data-wait-epoch]").forEach((el) => {
+      const epoch = Number(el.dataset.waitEpoch || 0);
+      const thresh = Number(el.dataset.slaThresh || 1800);
+      const isEsc = el.dataset.slaEsc === "1";
+      const sec = Math.max(0, Math.floor(Date.now() / 1000) - epoch);
+      const waitTxt = this.formatWaitTime(epoch);
+      el.classList.remove("sla-ok", "sla-warn", "sla-breach", "sla-esc");
+      if (isEsc) {
+        el.classList.add("sla-esc");
+        el.textContent = `${waitTxt} • Escalated`;
+      } else if (sec >= thresh) {
+        el.classList.add("sla-breach");
+        el.textContent = `${waitTxt} • SLA`;
+      } else if (sec >= thresh * 0.7) {
+        el.classList.add("sla-warn");
+        el.textContent = `${waitTxt} • Near SLA`;
+      } else {
+        el.classList.add("sla-ok");
+        el.textContent = `${waitTxt} wait`;
+      }
+    });
   },
 
   async load() {
@@ -211,9 +325,11 @@ const App = {
     if (!modal) return;
     document.getElementById("editPatientId").value = patient.id;
     document.getElementById("editPatientSubtitle").textContent = `${patient.name} (#${patient.id}) — Age ${patient.age}`;
-    document.getElementById("editCondition").value = patient.condition;
+    const condEl = document.getElementById("editCondition");
+    condEl.value = patient.condition;
     document.getElementById("editPriority").value = String(patient.priorityRank);
     modal.classList.remove("hidden");
+    requestAnimationFrame(() => condEl.focus());
   },
 
   bindPageEvents() {
@@ -271,16 +387,28 @@ const App = {
     const searchInput = document.getElementById("pageSearch");
     const clearBtn = document.getElementById("clearPageSearch");
     if (searchInput) {
+      let searchTimer = null;
       searchInput.addEventListener("input", (e) => {
         this.searchQuery = e.target.value;
         clearBtn?.classList.toggle("hidden", !this.searchQuery.trim());
-        this.load();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => this.load(), 120);
       });
       clearBtn?.addEventListener("click", () => {
         this.searchQuery = "";
         searchInput.value = "";
         clearBtn.classList.add("hidden");
+        searchInput.focus();
         this.load();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          const tag = document.activeElement?.tagName;
+          if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+            e.preventDefault();
+            searchInput.focus();
+          }
+        }
       });
     }
 
@@ -432,15 +560,22 @@ const App = {
       `;
     } else {
       const isCrit = next.priority === "Critical";
+      const md = this.state.nextMatchedDoctor;
+      const matchHtml = md
+        ? `<div class="match-pill ${md.specialtyMatched ? "is-match" : ""}">
+            ${md.specialtyMatched ? "✓ Specialty Match" : "Round-Robin"}: <b>${esc(md.name)}</b> (${esc(md.specialty)})
+          </div>`
+        : "";
       spot.classList.toggle("urgent", isCrit);
       spot.innerHTML = `
         <div>
-          <div class="spot-eyebrow">${isCrit ? "URGENT ALERT — CRITICAL PATIENT NEXT" : "NEXT PATIENT FOR DOCTOR"}</div>
+          <div class="spot-eyebrow">${isCrit ? '<span class="spot-pulse" aria-hidden="true"></span>URGENT ALERT — CRITICAL PATIENT NEXT' : "NEXT PATIENT FOR DOCTOR"}</div>
           <div class="spot-main" style="margin-top:12px;">
             <div class="spot-avatar">${esc(initialsOf(next.name))}</div>
             <div>
               <div class="spot-name">${esc(next.name)} <span style="opacity:.7;font-weight:500;font-size:1rem;">#${next.id}</span></div>
-              <div class="spot-meta">${esc(next.condition)} &bull; Age ${next.age} &bull; <b>${esc(next.priority)}</b> &bull; Arrived ${esc(next.arrivalTime)}</div>
+              <div class="spot-meta">${esc(next.condition)} &bull; Age ${next.age} &bull; <b>${esc(next.priority)}</b> &bull; Waiting ${this.formatWaitTime(next.arrivalEpoch)}</div>
+              ${matchHtml}
             </div>
           </div>
         </div>
@@ -542,11 +677,30 @@ const App = {
     cardsWrap.classList.toggle("hidden", !isCards);
 
     if (!rows.length) {
+      const hasFilter = this.filterPriority > 0 || this.searchQuery.trim().length > 0;
+      const emptyHtml = hasFilter
+        ? `<div class="empty-state">
+            <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></div>
+            <div class="empty-title">No matching patients found</div>
+            <div class="empty-desc">Try adjusting your search query or severity filter.</div>
+            <button type="button" class="btn btn-outline btn-sm" id="resetQueueFiltersBtn">Clear All Filters</button>
+          </div>`
+        : this.emptyBlock("No patients in Emergency Queue", "Admit a new patient or clear active severity filters.", "/admit", "Admit Patient");
+
       if (isCards) {
-        cardsWrap.innerHTML = `<div class="card" style="grid-column:1/-1;">${this.emptyBlock("No patients in Emergency Queue", "Admit a new patient or clear active severity filters.", "/admit", "Admit Patient")}</div>`;
+        cardsWrap.innerHTML = `<div class="card" style="grid-column:1/-1;">${emptyHtml}</div>`;
       } else {
-        tbody.innerHTML = `<tr><td colspan="6">${this.emptyBlock("No patients in Emergency Queue", "Admit a new patient or clear active severity filters.", "/admit", "Admit Patient")}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6">${emptyHtml}</td></tr>`;
       }
+      document.getElementById("resetQueueFiltersBtn")?.addEventListener("click", () => {
+        this.filterPriority = 0;
+        this.searchQuery = "";
+        const s = document.getElementById("pageSearch");
+        if (s) s.value = "";
+        document.getElementById("clearPageSearch")?.classList.add("hidden");
+        document.querySelectorAll("[data-prio]").forEach((b) => b.classList.toggle("active", b.dataset.prio === "0"));
+        this.load();
+      });
       return;
     }
 
@@ -559,7 +713,10 @@ const App = {
           </div>
           <div class="p-card-cond">${esc(p.condition)}</div>
           <div class="p-card-foot">
-            <span class="time-txt">Queue #${p.position} &bull; ${esc(p.arrivalTime)}</span>
+            <div class="wait-stack">
+              <span class="time-txt">Queue #${p.position} &bull; ${esc(p.arrivalTime)}</span>
+              ${this.slaBadgeHtml(p)}
+            </div>
             <div class="row-btns">
               <button class="btn btn-edit" data-edit="${p.id}">Re-Triage</button>
               <button class="btn btn-danger" data-cancel="${p.id}">Cancel</button>
@@ -574,7 +731,12 @@ const App = {
           <td>${this.patientCell(p)}</td>
           <td>${esc(p.condition)}</td>
           <td><span class="sev-badge sev-${esc(p.priority)}">${esc(p.priority)}</span></td>
-          <td class="time-txt">${esc(p.arrivalTime)}</td>
+          <td>
+            <div class="wait-stack">
+              <span class="time-txt">${esc(p.arrivalTime)}</span>
+              ${this.slaBadgeHtml(p)}
+            </div>
+          </td>
           <td>
             <div class="row-btns">
               <button class="btn btn-edit" data-edit="${p.id}">Re-Triage</button>

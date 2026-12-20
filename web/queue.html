@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body data-page="queue">
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
   <div class="app-frame">
     <aside class="sidebar" id="sidebar"></aside>
     <div class="sb-backdrop" id="sbBackdrop"></div>
@@ -17,7 +18,7 @@
         <button id="mobileMenuBtn" class="menu-toggle">Menu</button>
       </div>
 
-      <main class="page-content">
+      <main class="page-content" id="mainContent">
         <header class="page-header">
           <div>
             <div class="page-eyebrow">Active Triage</div>
@@ -25,7 +26,6 @@
             <p class="page-desc">Patients ordered automatically by medical severity and arrival time.</p>
           </div>
           <div class="header-actions">
-            <a href="/admit" class="btn btn-outline">+ Admit Patient</a>
             <button id="treatNextBtn" class="btn btn-success">Call &amp; Treat Next Patient</button>
           </div>
         </header>
@@ -41,11 +41,12 @@
 
           <div class="controls-right">
             <div class="search-field">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
               </svg>
-              <input type="text" id="pageSearch" placeholder="Search ID (#101), name, condition..." />
-              <button type="button" id="clearPageSearch" class="search-clear hidden">&times;</button>
+              <input type="text" id="pageSearch" placeholder="Search ID (#101), name, condition..." aria-label="Search queue" />
+              <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+              <button type="button" id="clearPageSearch" class="search-clear hidden" aria-label="Clear search">&times;</button>
             </div>
 
             <div class="view-switch">
@@ -78,11 +79,11 @@
     </div>
   </div>
 
-  <div id="editModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+  <div id="editModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <h3>Re-Triage Patient</h3>
+          <h3 id="editModalTitle">Re-Triage Patient</h3>
           <p id="editPatientSubtitle" class="modal-sub"></p>
         </div>
         <button id="closeModalBtn" class="modal-close" aria-label="Close">&times;</button>
@@ -110,7 +111,7 @@
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
 </body>
