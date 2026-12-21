@@ -21,7 +21,7 @@
       <main class="page-content" id="mainContent">
         <header class="page-header">
           <div>
-            <div class="page-eyebrow">Shift Rotation</div>
+            <div class="page-eyebrow">Doctor Rotation</div>
             <h1>On-Duty Doctors</h1>
             <p class="page-desc">Doctors rotate automatically in round-robin order as emergency patients are treated.</p>
           </div>
@@ -35,13 +35,21 @@
             <div class="ab-title" id="curDocTitle">Currently On Duty</div>
             <div class="ab-sub" id="curDocSub">Loading doctor roster...</div>
           </div>
-          <span class="sev-badge sev-Low">Active Shift</span>
+          <span class="sev-badge sev-Low">Active Roster</span>
+        </div>
+
+        <div class="card ring-card">
+          <div class="card-head">
+            <h2>Circular Linked List Rotation</h2>
+            <span class="p-meta">current &rarr; next &rarr; &hellip; &rarr; current</span>
+          </div>
+          <div class="ring-wrap" id="doctorRing"></div>
         </div>
 
         <section class="admit-grid">
           <div class="card card-flush">
-            <div class="card-head" style="padding: 18px 20px 14px; margin-bottom: 0; border-bottom: 1px solid var(--border);">
-              <h2>Active Shift Roster</h2>
+            <div class="card-head card-head-flush">
+              <h2>Active Doctor Roster</h2>
               <span class="p-meta" id="docTotalLabel">0 doctors</span>
             </div>
             <div class="table-scroll">
@@ -50,7 +58,6 @@
                   <tr>
                     <th>Doctor</th>
                     <th>Specialty</th>
-                    <th>Shift</th>
                     <th>Treated</th>
                     <th>Status</th>
                     <th>Action</th>
@@ -64,7 +71,7 @@
           <div class="card">
             <div class="card-head">
               <h2>Add Doctor to Roster</h2>
-              <span class="p-meta">Round-robin shift</span>
+              <span class="p-meta">Round-robin rotation</span>
             </div>
             <form id="doctorForm" autocomplete="off">
               <div class="field">
@@ -79,15 +86,7 @@
                 <label for="docSpecialty">Specialty</label>
                 <input type="text" id="docSpecialty" required placeholder="e.g. Emergency Medicine" />
               </div>
-              <div class="field">
-                <label for="docShift">Shift</label>
-                <select id="docShift" class="select-field">
-                  <option value="Morning">Morning Shift</option>
-                  <option value="Evening">Evening Shift</option>
-                  <option value="Night">Night Shift</option>
-                </select>
-              </div>
-              <button type="submit" class="btn btn-primary btn-full btn-lg">+ Add to Shift Rotation</button>
+              <button type="submit" class="btn btn-primary btn-full btn-lg">+ Add to Rotation</button>
             </form>
           </div>
         </section>

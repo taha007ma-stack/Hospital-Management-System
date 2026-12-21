@@ -59,6 +59,10 @@ inline std::string requiredSpecialtyForCondition(const std::string& condition) {
         c.find("heart") != std::string::npos || c.find("angina") != std::string::npos) {
         return "Cardiology";
     }
+    if (c.find("trauma") != std::string::npos || c.find("surgery") != std::string::npos ||
+        c.find("bleed") != std::string::npos || c.find("wound") != std::string::npos) {
+        return "Trauma & Surgery";
+    }
     if (c.find("stroke") != std::string::npos || c.find("head") != std::string::npos ||
         c.find("seizure") != std::string::npos || c.find("neuro") != std::string::npos ||
         c.find("concussion") != std::string::npos) {

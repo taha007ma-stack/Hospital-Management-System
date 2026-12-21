@@ -455,13 +455,11 @@ struct Doctor {
     int id;
     std::string name;
     std::string specialty;
-    std::string shift;
     int treatedCount;
 
     Doctor() : id(0), treatedCount(0) {}
-    Doctor(int id, const std::string& name, const std::string& specialty,
-           const std::string& shift, int treatedCount = 0)
-        : id(id), name(name), specialty(specialty), shift(shift), treatedCount(treatedCount) {}
+    Doctor(int id, const std::string& name, const std::string& specialty, int treatedCount = 0)
+        : id(id), name(name), specialty(specialty), treatedCount(treatedCount) {}
 };
 
 struct DoctorNode {
@@ -582,35 +580,42 @@ public:
     }
 
 private:
+    static bool specialtyMatches(const std::string& docSpec, const std::string& targetSpec) {
+        std::string s = toLowerText(docSpec);
+        std::string t = toLowerText(targetSpec);
+        if (s.find(t) != std::string::npos || t.find(s) != std::string::npos) return true;
+        static const char* stems[] = {"cardi", "neuro", "ortho", "pulmo", "pediat", "trauma", "surger"};
+        for (const char* stem : stems) {
+            if (s.find(stem) != std::string::npos && t.find(stem) != std::string::npos) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     DoctorNode* findBestDoctorNode(const std::string& targetSpecialty, bool& specialtyMatched) const {
         specialtyMatched = false;
         if (!current) return nullptr;
 
-        int minTreated = current->data.treatedCount;
-        DoctorNode* scan = current;
-        do {
-            if (scan->data.treatedCount < minTreated) {
-                minTreated = scan->data.treatedCount;
-            }
-            scan = scan->next;
-        } while (scan != current);
-
-        std::string targetLower = toLowerText(targetSpecialty);
+        // Pick the matching specialist with the lowest treatedCount (tie-broken by rotation order)
+        DoctorNode* bestSpec = nullptr;
         DoctorNode* node = current;
         do {
-            std::string specLower = toLowerText(node->data.specialty);
-            if (specLower.find(targetLower) != std::string::npos ||
-                targetLower.find(specLower) != std::string::npos) {
-                if (node->data.treatedCount - minTreated < 3) {
-                    specialtyMatched = true;
-                    return node;
+            if (specialtyMatches(node->data.specialty, targetSpecialty)) {
+                if (!bestSpec || node->data.treatedCount < bestSpec->data.treatedCount) {
+                    bestSpec = node;
                 }
             }
             node = node->next;
         } while (node != current);
 
+        if (bestSpec) {
+            specialtyMatched = true;
+            return bestSpec;
+        }
+
         // Fallback to Emergency Medicine generalist if available
-        if (targetLower != "emergency medicine") {
+        if (toLowerText(targetSpecialty) != "emergency medicine") {
             node = current;
             do {
                 if (toLowerText(node->data.specialty).find("emergency") != std::string::npos) {
@@ -642,16 +647,14 @@ public:
             return;
         }
         std::cout << std::left << std::setw(8) << "ID" << std::setw(22) << "Doctor Name"
-                  << std::setw(22) << "Specialty" << std::setw(14) << "Shift"
-                  << std::setw(10) << "Treated" << "Status\n";
-        std::cout << std::string(86, '-') << "\n";
+                  << std::setw(22) << "Specialty" << std::setw(10) << "Treated" << "Status\n";
+        std::cout << std::string(72, '-') << "\n";
 
         auto docs = getAll();
         for (size_t i = 0; i < docs.size(); ++i) {
             std::cout << std::left << std::setw(8) << docs[i].id
                       << std::setw(22) << docs[i].name
                       << std::setw(22) << docs[i].specialty
-                      << std::setw(14) << docs[i].shift
                       << std::setw(10) << docs[i].treatedCount
                       << (i == 0 ? "[ON DUTY NOW]" : "Up Next") << "\n";
         }
@@ -668,6 +671,169 @@ public:
         }
         tail = nullptr;
         current = nullptr;
+        count = 0;
+    }
+};
+
+// Binary Search Tree (BST) indexed by Patient ID for O(log n) lookup & traversals
+struct BSTNode {
+    Patient data;
+    BSTNode* left;
+    BSTNode* right;
+    BSTNode(const Patient& p) : data(p), left(nullptr), right(nullptr) {}
+};
+
+class PatientBST {
+private:
+    BSTNode* root;
+    int count;
+
+    BSTNode* insertNode(BSTNode* node, const Patient& p, bool& inserted) {
+        if (!node) {
+            inserted = true;
+            return new BSTNode(p);
+        }
+        if (p.id < node->data.id) {
+            node->left = insertNode(node->left, p, inserted);
+        } else if (p.id > node->data.id) {
+            node->right = insertNode(node->right, p, inserted);
+        } else {
+            node->data = p; // Update existing record
+        }
+        return node;
+    }
+
+    BSTNode* minNode(BSTNode* node) const {
+        while (node && node->left) node = node->left;
+        return node;
+    }
+
+    BSTNode* removeNode(BSTNode* node, int id, bool& removed) {
+        if (!node) return nullptr;
+        if (id < node->data.id) {
+            node->left = removeNode(node->left, id, removed);
+        } else if (id > node->data.id) {
+            node->right = removeNode(node->right, id, removed);
+        } else {
+            removed = true;
+            if (!node->left && !node->right) {
+                delete node;
+                return nullptr;
+            }
+            if (!node->left) {
+                BSTNode* r = node->right;
+                delete node;
+                return r;
+            }
+            if (!node->right) {
+                BSTNode* l = node->left;
+                delete node;
+                return l;
+            }
+            BSTNode* succ = minNode(node->right);
+            node->data = succ->data;
+            bool dummy = false;
+            node->right = removeNode(node->right, succ->data.id, dummy);
+        }
+        return node;
+    }
+
+    void inorderWalk(BSTNode* node, std::vector<Patient>& out) const {
+        if (!node) return;
+        inorderWalk(node->left, out);
+        out.push_back(node->data);
+        inorderWalk(node->right, out);
+    }
+
+    void preorderWalk(BSTNode* node, std::vector<Patient>& out) const {
+        if (!node) return;
+        out.push_back(node->data);
+        preorderWalk(node->left, out);
+        preorderWalk(node->right, out);
+    }
+
+    void postorderWalk(BSTNode* node, std::vector<Patient>& out) const {
+        if (!node) return;
+        postorderWalk(node->left, out);
+        postorderWalk(node->right, out);
+        out.push_back(node->data);
+    }
+
+    int treeHeight(BSTNode* node) const {
+        if (!node) return 0;
+        int lh = treeHeight(node->left);
+        int rh = treeHeight(node->right);
+        return 1 + (lh > rh ? lh : rh);
+    }
+
+    void destroyPostorder(BSTNode* node) {
+        if (!node) return;
+        destroyPostorder(node->left);
+        destroyPostorder(node->right);
+        delete node;
+    }
+
+public:
+    PatientBST() : root(nullptr), count(0) {}
+    PatientBST(const PatientBST&) = delete;
+    PatientBST& operator=(const PatientBST&) = delete;
+    ~PatientBST() { clear(); }
+
+    int size() const { return count; }
+    int height() const { return treeHeight(root); }
+
+    void insert(const Patient& p) {
+        bool inserted = false;
+        root = insertNode(root, p, inserted);
+        if (inserted) count++;
+    }
+
+    bool search(int id, Patient& found) const {
+        BSTNode* curr = root;
+        while (curr) {
+            if (id < curr->data.id) curr = curr->left;
+            else if (id > curr->data.id) curr = curr->right;
+            else {
+                found = curr->data;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool contains(int id) const {
+        Patient dummy;
+        return search(id, dummy);
+    }
+
+    bool remove(int id) {
+        bool removed = false;
+        root = removeNode(root, id, removed);
+        if (removed) count--;
+        return removed;
+    }
+
+    std::vector<Patient> inorder() const {
+        std::vector<Patient> out;
+        inorderWalk(root, out);
+        return out;
+    }
+
+    std::vector<Patient> preorder() const {
+        std::vector<Patient> out;
+        preorderWalk(root, out);
+        return out;
+    }
+
+    std::vector<Patient> postorder() const {
+        std::vector<Patient> out;
+        postorderWalk(root, out);
+        return out;
+    }
+
+    void clear() {
+        destroyPostorder(root);
+        root = nullptr;
         count = 0;
     }
 };

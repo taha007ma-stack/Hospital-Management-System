@@ -26,6 +26,7 @@
             <p class="page-desc">Patients ordered automatically by medical severity and arrival time.</p>
           </div>
           <div class="header-actions">
+            <button id="toggleDsaBtn" class="btn btn-outline btn-sm" aria-expanded="false">Under the Hood (DSA)</button>
             <button id="treatNextBtn" class="btn btn-success">Call &amp; Treat Next Patient</button>
           </div>
         </header>
@@ -75,6 +76,20 @@
         </div>
 
         <div class="cards-grid hidden" id="queueCardsWrap"></div>
+
+        <section class="dsa-panel hidden" id="dsaPanel" aria-label="Under the Hood Data Structures">
+          <div class="card-head" style="margin-bottom:8px;">
+            <h2>Under the Hood: Sorted Linked List (EmergencyPriorityQueue)</h2>
+            <span class="p-meta">Ordered by severity rank (1&ndash;4), FIFO within tier</span>
+          </div>
+          <div class="dsa-nodes" id="dsaNodes"></div>
+
+          <div class="card-head" style="margin:16px 0 8px;">
+            <h2>Binary Search Tree Index (PatientBST &mdash; In-Order Traversal)</h2>
+            <span class="p-meta" id="bstMeta">Sorted by Patient ID &bull; O(log n) lookup</span>
+          </div>
+          <div class="dsa-nodes" id="bstNodes"></div>
+        </section>
       </main>
     </div>
   </div>

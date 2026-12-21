@@ -42,11 +42,25 @@ function initialsOf(name) {
 }
 
 let _toastTimer = null;
-function showToast(message, type = "success") {
+function showToast(message, type = "success", onUndo = null) {
   const el = document.getElementById("toast");
   if (!el) return;
-  el.textContent = message;
+  el.innerHTML = "";
+  const msgSpan = document.createElement("span");
+  msgSpan.textContent = message;
+  el.appendChild(msgSpan);
+  if (typeof onUndo === "function") {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-undo-btn";
+    btn.textContent = "Undo";
+    btn.addEventListener("click", () => {
+      el.classList.add("hidden");
+      onUndo();
+    });
+    el.appendChild(btn);
+  }
   el.className = `toast ${type}`;
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => el.classList.add("hidden"), 3400);
+  _toastTimer = setTimeout(() => el.classList.add("hidden"), onUndo ? 5200 : 3400);
 }

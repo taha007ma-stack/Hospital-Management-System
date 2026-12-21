@@ -18,6 +18,7 @@ private:
     PatientHistoryList treatedHistory;
     CancelledStack cancelledStack;
     DoctorRotationList doctorRoster;
+    PatientBST patientIndex;
 
     int nextArrivalOrder;
     std::string activeFilePath;
@@ -46,9 +47,8 @@ public:
     ActionResult updateWaitingPatient(int id, const std::string& newCondition, EmergencyLevel newPriority);
     ActionResult sortHistory(const std::string& by);
 
-    // Doctor shift rotation operations (Circular Linked List)
-    ActionResult addDoctor(int id, const std::string& name,
-                           const std::string& specialty, const std::string& shift);
+    // Doctor rotation operations (Circular Linked List)
+    ActionResult addDoctor(int id, const std::string& name, const std::string& specialty);
     ActionResult removeDoctor(int id);
     ActionResult rotateDoctorShift();
 

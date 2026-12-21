@@ -64,7 +64,6 @@ static std::string doctorJson(const Doctor& d, bool active) {
     out << "{\"id\":" << d.id
         << ",\"name\":\"" << escapeJson(d.name) << "\""
         << ",\"specialty\":\"" << escapeJson(d.specialty) << "\""
-        << ",\"shift\":\"" << escapeJson(d.shift) << "\""
         << ",\"treatedCount\":" << d.treatedCount
         << ",\"onDuty\":" << (active ? "true" : "false")
         << "}";
@@ -94,20 +93,15 @@ HospitalSystem::HospitalSystem(const std::string& activeFile,
       historyFilePath(historyFile), doctorsFilePath(doctorsFile) {
     loadFromFiles();
     if (doctorRoster.isEmpty()) {
-        doctorRoster.addDoctor(Doctor(201, "Dr. Ayesha Malik", "Emergency Medicine", "Morning", 0));
-        doctorRoster.addDoctor(Doctor(202, "Dr. Usman Tariq", "Cardiology", "Evening", 0));
-        doctorRoster.addDoctor(Doctor(203, "Dr. Sana Raza", "Trauma & Surgery", "Night", 0));
+        doctorRoster.addDoctor(Doctor(201, "Dr. Ayesha Malik", "Emergency Medicine", 0));
+        doctorRoster.addDoctor(Doctor(202, "Dr. Usman Tariq", "Cardiology", 0));
+        doctorRoster.addDoctor(Doctor(203, "Dr. Sana Raza", "Trauma & Surgery", 0));
         saveToFiles();
     }
 }
 
 bool HospitalSystem::idExists(int id) const {
-    Patient temp;
-    int pos = 0;
-    if (emergencyQueue.findById(id, temp, pos)) return true;
-    if (registrationQueue.findById(id, temp, pos)) return true;
-    if (treatedHistory.findById(id, temp)) return true;
-    return false;
+    return patientIndex.contains(id);
 }
 
 void HospitalSystem::addActivity(const std::string& text) {
@@ -120,7 +114,7 @@ void HospitalSystem::addActivity(const std::string& text) {
 
 ActionResult HospitalSystem::admitEmergency(int id, const std::string& name, int age,
                                             const std::string& condition, EmergencyLevel priority) {
-    if (id <= 0 || name.empty() || age <= 0 || age > 130 || condition.empty()) {
+    if (id <= 0 || name.empty() || age < 0 || age > 130 || condition.empty()) {
         return {false, "Please fill in valid patient details."};
     }
     if (idExists(id)) {
@@ -129,6 +123,7 @@ ActionResult HospitalSystem::admitEmergency(int id, const std::string& name, int
 
     Patient p(id, sanitizePipe(name), age, sanitizePipe(condition), priority, nextArrivalOrder++);
     emergencyQueue.enqueue(p);
+    patientIndex.insert(p);
     saveToFiles();
 
     addActivity("Admitted " + name + " (#" + std::to_string(id) + ") as " + levelToString(priority));
@@ -141,7 +136,7 @@ ActionResult HospitalSystem::admitEmergency(int id, const std::string& name, int
 
 ActionResult HospitalSystem::addToRegistration(int id, const std::string& name, int age,
                                                const std::string& condition, EmergencyLevel priority) {
-    if (id <= 0 || name.empty() || age <= 0 || age > 130 || condition.empty()) {
+    if (id <= 0 || name.empty() || age < 0 || age > 130 || condition.empty()) {
         return {false, "Please fill in valid patient details."};
     }
     if (idExists(id)) {
@@ -150,6 +145,7 @@ ActionResult HospitalSystem::addToRegistration(int id, const std::string& name, 
 
     Patient p(id, sanitizePipe(name), age, sanitizePipe(condition), priority, nextArrivalOrder++);
     registrationQueue.enqueue(p);
+    patientIndex.insert(p);
     addActivity("Checked in " + name + " (#" + std::to_string(id) + ") at Registration Desk");
     return {true, "Added " + name + " to Registration Desk."};
 }
@@ -207,6 +203,7 @@ ActionResult HospitalSystem::cancelPatient(int id) {
     }
 
     cancelledStack.push(removed);
+    patientIndex.remove(id);
     saveToFiles();
     addActivity("Cancelled visit for " + removed.name + " (#" + std::to_string(id) + ")");
     return {true, "Cancelled " + removed.name + ". You can restore them from the Cancelled tab."};
@@ -219,6 +216,7 @@ ActionResult HospitalSystem::restoreLastCancelled() {
     }
 
     emergencyQueue.enqueue(restored);
+    patientIndex.insert(restored);
     saveToFiles();
     addActivity("Restored " + restored.name + " (#" + std::to_string(restored.id) + ") to Emergency Queue");
     return {true, "Restored " + restored.name + " back into the Emergency Queue."};
@@ -239,6 +237,7 @@ ActionResult HospitalSystem::updateWaitingPatient(int id, const std::string& new
 
     // Re-insert so the queue stays ordered by the updated urgency
     emergencyQueue.enqueue(existing);
+    patientIndex.insert(existing);
     saveToFiles();
 
     addActivity("Re-triaged " + existing.name + " (#" + std::to_string(id) + "): " +
@@ -260,14 +259,14 @@ ActionResult HospitalSystem::sortHistory(const std::string& by) {
 }
 
 ActionResult HospitalSystem::addDoctor(int id, const std::string& name,
-                                       const std::string& specialty, const std::string& shift) {
-    if (id <= 0 || name.empty() || specialty.empty() || shift.empty()) {
-        return {false, "Please provide valid doctor ID, name, specialty, and shift."};
+                                       const std::string& specialty) {
+    if (id <= 0 || name.empty() || specialty.empty()) {
+        return {false, "Please provide valid doctor ID, name, and specialty."};
     }
     if (doctorRoster.idExists(id)) {
         return {false, "Doctor ID #" + std::to_string(id) + " already exists in rotation."};
     }
-    doctorRoster.addDoctor(Doctor(id, sanitizePipe(name), sanitizePipe(specialty), sanitizePipe(shift), 0));
+    doctorRoster.addDoctor(Doctor(id, sanitizePipe(name), sanitizePipe(specialty), 0));
     saveToFiles();
     addActivity("Added " + name + " (" + specialty + ") to on-duty rotation");
     return {true, "Added " + name + " to on-duty doctor rotation."};
@@ -481,7 +480,17 @@ std::string HospitalSystem::buildStateJson(bool reverseHistory,
         if (i > 0) out << ",";
         out << "\"" << escapeJson(activityLog[i]) << "\"";
     }
-    out << "]}";
+    out << "],";
+
+    auto bstInorder = patientIndex.inorder();
+    out << "\"bst\":{\"size\":" << patientIndex.size()
+        << ",\"height\":" << patientIndex.height()
+        << ",\"inorder\":[";
+    for (size_t i = 0; i < bstInorder.size(); ++i) {
+        if (i > 0) out << ",";
+        out << patientJson(bstInorder[i]);
+    }
+    out << "]}}";
 
     return out.str();
 }
@@ -528,7 +537,7 @@ void HospitalSystem::saveToFiles() const {
     if (docOut.is_open()) {
         for (const auto& d : doctorRoster.getAll()) {
             docOut << d.id << "|" << d.name << "|" << d.specialty << "|"
-                   << d.shift << "|" << d.treatedCount << "\n";
+                   << d.treatedCount << "\n";
         }
     }
 }
@@ -577,6 +586,7 @@ void HospitalSystem::loadFromFiles() {
         Patient p;
         if (parseRecord(line, p)) {
             emergencyQueue.enqueue(p);
+            patientIndex.insert(p);
         }
     }
 
@@ -586,6 +596,7 @@ void HospitalSystem::loadFromFiles() {
         Patient p;
         if (parseRecord(line, p)) {
             treatedHistory.append(p);
+            patientIndex.insert(p);
         }
     }
 
@@ -600,9 +611,14 @@ void HospitalSystem::loadFromFiles() {
             d.id = std::stoi(tok);
             if (!std::getline(ss, d.name, '|')) continue;
             if (!std::getline(ss, d.specialty, '|')) continue;
-            if (!std::getline(ss, d.shift, '|')) continue;
             if (std::getline(ss, tok, '|') && !tok.empty()) {
-                d.treatedCount = std::stoi(tok);
+                // Backward-compatible: handles both "id|name|spec|count" and legacy "id|name|spec|shift|count"
+                std::string nextTok;
+                if (std::getline(ss, nextTok, '|') && !nextTok.empty()) {
+                    d.treatedCount = std::stoi(nextTok);
+                } else {
+                    try { d.treatedCount = std::stoi(tok); } catch (...) { d.treatedCount = 0; }
+                }
             }
             doctorRoster.addDoctor(d);
         } catch (...) {

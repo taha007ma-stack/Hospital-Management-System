@@ -351,7 +351,7 @@ int main(int argc, char* argv[]) {
             } else if (method == "POST" && path == "/api/doctors/add") {
                 ActionResult r = hospital.addDoctor(
                     getIntParam(b, "id"), getStrParam(b, "name"),
-                    getStrParam(b, "specialty"), getStrParam(b, "shift"));
+                    getStrParam(b, "specialty"));
                 sendHttp(fd, "200 OK", "application/json", jsonReply(r, hospital, rev, search, pFilter));
             } else if (method == "POST" && path == "/api/doctors/remove") {
                 ActionResult r = hospital.removeDoctor(getIntParam(b, "id"));

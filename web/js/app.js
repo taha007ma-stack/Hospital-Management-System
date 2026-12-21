@@ -4,10 +4,20 @@ const App = {
   filterPriority: 0,
   searchQuery: "",
   latestFirst: false,
-  queueView: localStorage.getItem("hospital-queue-view") || "table",
+  queueView: localStorage.getItem("hospital-queue-view") || (window.innerWidth <= 640 ? "cards" : "table"),
   pickedLevel: 1,
+  _lastModalTrigger: null,
 
   init() {
+    if (this.page === "queue") {
+      const p = Number(new URLSearchParams(window.location.search).get("priority") || 0);
+      if (p >= 1 && p <= 4) {
+        this.filterPriority = p;
+        document.querySelectorAll("[data-prio]").forEach((b) => {
+          b.classList.toggle("active", Number(b.dataset.prio) === p);
+        });
+      }
+    }
     this.mountSidebar();
     const savedTheme = localStorage.getItem("hospital-theme");
     const prefersDark = savedTheme ? savedTheme === "dark" : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
@@ -46,7 +56,7 @@ const App = {
       </a>
 
       <div class="sb-cta">
-        <a href="/admit" class="btn btn-primary btn-full ${this.page === "admit" ? "active-cta" : ""}">
+        <a href="/admit" class="btn btn-primary btn-full">
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
@@ -54,7 +64,7 @@ const App = {
         </a>
       </div>
 
-      <nav class="sb-nav">
+      <nav class="sb-nav" aria-label="Primary navigation">
         <div class="sb-section">Department</div>
         ${nav.map((item) => `
           <a href="${item.href}" class="nav-item ${this.page === item.id ? "active" : ""}" ${this.page === item.id ? 'aria-current="page"' : ""}>
@@ -80,7 +90,7 @@ const App = {
 
       <div class="sb-footer">
         <div class="sb-status">
-          <span class="status-live"><span class="status-dot"></span> Dept. Online</span>
+          <span class="status-live" id="sbStatusLive"><span class="status-dot"></span> <span id="sbStatusText">Dept. Online</span></span>
           <span id="sbTime">--:--</span>
         </div>
         <button type="button" id="themeToggle" class="theme-btn">
@@ -185,7 +195,8 @@ const App = {
     setInterval(() => {
       const modalOpen = !document.getElementById("editModal")?.classList.contains("hidden");
       const tag = document.activeElement?.tagName;
-      if (!modalOpen && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+      const inRow = Boolean(document.activeElement?.closest("table, .cards-grid"));
+      if (!modalOpen && !inRow && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
         this.load();
       }
     }, 10000);
@@ -213,7 +224,7 @@ const App = {
       label = `${waitTxt} • Escalated`;
     } else if (sec >= thresh) {
       cls = "sla-breach";
-      label = `${waitTxt} • SLA`;
+      label = `${waitTxt} over target`;
     } else if (sec >= thresh * 0.7) {
       cls = "sla-warn";
       label = `${waitTxt} • Near SLA`;
@@ -234,7 +245,7 @@ const App = {
         el.textContent = `${waitTxt} • Escalated`;
       } else if (sec >= thresh) {
         el.classList.add("sla-breach");
-        el.textContent = `${waitTxt} • SLA`;
+        el.textContent = `${waitTxt} over target`;
       } else if (sec >= thresh * 0.7) {
         el.classList.add("sla-warn");
         el.textContent = `${waitTxt} • Near SLA`;
@@ -245,6 +256,31 @@ const App = {
     });
   },
 
+  setOfflineBanner(show) {
+    const live = document.getElementById("sbStatusLive");
+    const liveTxt = document.getElementById("sbStatusText");
+    if (live && liveTxt) {
+      live.classList.toggle("offline", show);
+      liveTxt.textContent = show ? "Offline" : "Dept. Online";
+    }
+    const main = document.getElementById("mainContent");
+    if (!main) return;
+    let banner = document.getElementById("offlineBanner");
+    if (!show) {
+      banner?.remove();
+      return;
+    }
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "offlineBanner";
+      banner.className = "offline-banner";
+      banner.setAttribute("role", "alert");
+      banner.innerHTML = `<span>Connection lost: unable to reach the hospital server. Retrying automatically&hellip;</span><button type="button" class="btn btn-outline btn-sm" id="retryConnBtn">Retry</button>`;
+      main.prepend(banner);
+      document.getElementById("retryConnBtn")?.addEventListener("click", () => this.load());
+    }
+  },
+
   async load() {
     try {
       this.state = await HospitalAPI.getState({
@@ -252,30 +288,42 @@ const App = {
         priority: this.filterPriority,
         q: this.searchQuery,
       });
+      this.setOfflineBanner(false);
       this.syncSidebarBadges();
       this.renderPage();
     } catch {
-      showToast("Unable to connect to hospital server.", "error");
+      this.setOfflineBanner(true);
     }
   },
 
-  async action(endpoint, fields = {}) {
+  async action(endpoint, fields = {}, triggerBtn = null, onUndo = null) {
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.classList.add("is-loading");
+    }
     try {
       const data = await HospitalAPI.post(endpoint, fields, {
         reverse: this.latestFirst,
         priority: this.filterPriority,
         q: this.searchQuery,
       });
+      this.setOfflineBanner(false);
       if (data.state) {
         this.state = data.state;
         this.syncSidebarBadges();
         this.renderPage();
       }
-      showToast(data.message || "Done", data.ok ? "success" : "error");
+      showToast(data.message || "Done", data.ok ? "success" : "error", data.ok ? onUndo : null);
       return data.ok;
     } catch {
+      this.setOfflineBanner(true);
       showToast("Request failed. Make sure the server is running.", "error");
       return false;
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.classList.remove("is-loading");
+      }
     }
   },
 
@@ -299,14 +347,33 @@ const App = {
     const modal = document.getElementById("editModal");
     if (!modal) return;
 
-    const close = () => modal.classList.add("hidden");
+    const close = () => {
+      modal.classList.add("hidden");
+      this._lastModalTrigger?.focus();
+      this._lastModalTrigger = null;
+    };
     document.getElementById("closeModalBtn")?.addEventListener("click", close);
     document.getElementById("cancelModalBtn")?.addEventListener("click", close);
     modal.addEventListener("click", (e) => {
       if (e.target === modal) close();
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") close();
+      if (modal.classList.contains("hidden")) return;
+      if (e.key === "Escape") {
+        close();
+      } else if (e.key === "Tab") {
+        const focusable = Array.from(modal.querySelectorAll('button, input:not([type="hidden"]), select, [tabindex]:not([tabindex="-1"])'));
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     });
 
     document.getElementById("editForm")?.addEventListener("submit", async (e) => {
@@ -320,9 +387,10 @@ const App = {
     });
   },
 
-  openEditModal(patient) {
+  openEditModal(patient, triggerEl = null) {
     const modal = document.getElementById("editModal");
     if (!modal) return;
+    this._lastModalTrigger = triggerEl || document.activeElement;
     document.getElementById("editPatientId").value = patient.id;
     document.getElementById("editPatientSubtitle").textContent = `${patient.name} (#${patient.id}) — Age ${patient.age}`;
     const condEl = document.getElementById("editCondition");
@@ -355,8 +423,25 @@ const App = {
       });
     });
 
-    document.getElementById("treatNextBtn")?.addEventListener("click", () => {
-      this.action("/api/treat");
+    document.getElementById("treatNextBtn")?.addEventListener("click", (e) => {
+      this.action("/api/treat", {}, e.currentTarget);
+    });
+
+    document.getElementById("toggleDsaBtn")?.addEventListener("click", (e) => {
+      const panel = document.getElementById("dsaPanel");
+      if (!panel) return;
+      const hidden = panel.classList.toggle("hidden");
+      e.currentTarget.setAttribute("aria-expanded", String(!hidden));
+      if (!hidden) this.renderDsaNodes();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key.toLowerCase() === "n" && this.page !== "admit") {
+        window.location.href = "/admit";
+      }
     });
 
     document.getElementById("processRegBtn")?.addEventListener("click", () => {
@@ -424,7 +509,6 @@ const App = {
           id: document.getElementById("docId").value.trim(),
           name: document.getElementById("docName").value.trim(),
           specialty: document.getElementById("docSpecialty").value.trim(),
-          shift: document.getElementById("docShift").value,
         });
         if (ok) {
           document.getElementById("docName").value = "";
@@ -447,7 +531,9 @@ const App = {
     const setLevel = (val) => {
       this.pickedLevel = Number(val);
       document.querySelectorAll(".t-level").forEach((b) => {
-        b.classList.toggle("selected", Number(b.dataset.val) === this.pickedLevel);
+        const isSel = Number(b.dataset.val) === this.pickedLevel;
+        b.classList.toggle("selected", isSel);
+        b.setAttribute("aria-checked", String(isSel));
       });
       this.updateSlipPreview();
     };
@@ -517,6 +603,22 @@ const App = {
     setText("slipName", name);
     setText("slipAge", age ? `${age} yrs` : "--");
     setText("slipCondition", cond);
+
+    const eq = this.state?.emergencyQueue || [];
+    const ahead = eq.filter((p) => Number(p.priorityRank) <= this.pickedLevel).length;
+    setText("slipPosition", `#${ahead + 1} of ${eq.length + 1}`);
+
+    const dupEl = document.getElementById("dupWarning");
+    if (dupEl) {
+      const rawName = (document.getElementById("patientName")?.value || "").trim().toLowerCase();
+      const dup = rawName && age ? eq.find((p) => p.name.trim().toLowerCase() === rawName && String(p.age) === age) : null;
+      if (dup) {
+        dupEl.textContent = `Possible duplicate: ${dup.name} (#${dup.id}, Age ${dup.age}) is already waiting in the Emergency Queue.`;
+        dupEl.classList.remove("hidden");
+      } else {
+        dupEl.classList.add("hidden");
+      }
+    }
   },
 
   renderPage() {
@@ -555,7 +657,7 @@ const App = {
         </div>
         <div class="spot-actions">
           <a href="/admit" class="btn btn-primary">+ Admit New Patient</a>
-          <a href="/registration" class="btn btn-outline" style="background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.16);">View Registration Desk</a>
+          <a href="/registration" class="btn btn-ghost-light">View Registration Desk</a>
         </div>
       `;
     } else {
@@ -581,7 +683,7 @@ const App = {
         </div>
         <div class="spot-actions">
           <button class="btn btn-success btn-lg" id="spotTreatBtn">Call &amp; Treat Now</button>
-          <a href="/queue" class="btn btn-outline" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.2);">Open Full Queue</a>
+          <a href="/queue" class="btn btn-ghost-light">Open Full Queue</a>
         </div>
       `;
       document.getElementById("spotTreatBtn")?.addEventListener("click", () => this.action("/api/treat"));
@@ -651,9 +753,9 @@ const App = {
 
     let offset = 0;
     const rings = segs.filter((s) => s.val > 0).map((s) => {
-      const len = (s.val / total) * c;
-      const out = `<circle cx="66" cy="66" r="${r}" fill="none" stroke="${s.color}" stroke-width="14" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
-      offset += len;
+      const len = Math.max(0, (s.val / total) * c - 3);
+      const out = `<circle cx="66" cy="66" r="${r}" fill="none" stroke="${s.color}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
+      offset += (s.val / total) * c;
       return out;
     }).join("");
 
@@ -749,14 +851,51 @@ const App = {
 
     const scope = isCards ? cardsWrap : tbody;
     scope.querySelectorAll("[data-cancel]").forEach((btn) => {
-      btn.addEventListener("click", () => this.action("/api/cancel", { id: btn.dataset.cancel }));
+      btn.addEventListener("click", () => this.action("/api/cancel", { id: btn.dataset.cancel }, btn, () => this.action("/api/undo")));
     });
     scope.querySelectorAll("[data-edit]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const p = rows.find((item) => String(item.id) === btn.dataset.edit);
-        if (p) this.openEditModal(p);
+        if (p) this.openEditModal(p, btn);
       });
     });
+
+    if (!document.getElementById("dsaPanel")?.classList.contains("hidden")) {
+      this.renderDsaNodes();
+    }
+  },
+
+  renderDsaNodes() {
+    const container = document.getElementById("dsaNodes");
+    if (!container || !this.state) return;
+    const rows = this.state.emergencyQueue || [];
+    if (!rows.length) {
+      container.innerHTML = `<div class="dsa-node"><span class="dsa-node-title">head &rarr; NULL</span><span class="dsa-node-meta">Queue is empty</span></div>`;
+      return;
+    }
+    container.innerHTML = rows.map((p, idx) => `
+      <div class="dsa-node ${idx === 0 ? "head" : ""}">
+        <span class="dsa-node-title">${idx === 0 ? "HEAD: " : ""}#${p.id} ${esc(p.name)}</span>
+        <span class="dsa-node-meta">Rank ${p.priorityRank} (${esc(p.priority)})</span>
+      </div>
+      <span class="ring-arrow" aria-hidden="true">&rarr;</span>
+    `).join("") + `<div class="dsa-node"><span class="dsa-node-title">NULL</span><span class="dsa-node-meta">Tail of list</span></div>`;
+
+    const bstEl = document.getElementById("bstNodes");
+    const bstMeta = document.getElementById("bstMeta");
+    const bst = this.state.bst;
+    if (bstEl && bst) {
+      if (bstMeta) bstMeta.textContent = `${bst.size} nodes • Height ${bst.height} • In-Order (sorted by ID)`;
+      const nodes = bst.inorder || [];
+      bstEl.innerHTML = nodes.length
+        ? nodes.map((p) => `
+            <div class="dsa-node">
+              <span class="dsa-node-title">#${p.id} ${esc(p.name)}</span>
+              <span class="dsa-node-meta">${esc(p.priority)} &bull; Age ${p.age}</span>
+            </div>
+          `).join('<span class="ring-arrow" aria-hidden="true">&rarr;</span>')
+        : `<div class="dsa-node"><span class="dsa-node-title">Empty BST</span><span class="dsa-node-meta">0 nodes</span></div>`;
+    }
   },
 
   renderAdmit() {
@@ -779,14 +918,17 @@ const App = {
     }
 
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="5">${this.emptyBlock("Registration desk is clear", "Add routine check-in patients from the Admit Patient page.", "/admit", "Check In Patient")}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5">${this.emptyBlock("Registration desk is clear", "Add routine check-in patients from the Admit Patient page.", "/admit", "Check In Patient", "check")}</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = rows.map((p) => `
+    tbody.innerHTML = rows.map((p, idx) => `
       <tr>
-        <td><span class="pos-num ${p.position === 1 ? "first" : ""}">${p.position}</span></td>
-        <td>${this.patientCell(p)}</td>
+        <td><span class="pos-num ${idx === 0 ? "first" : ""}">${p.position}</span></td>
+        <td>
+          ${this.patientCell(p)}
+          ${idx === 0 ? '<span class="sla-pill sla-ok" style="margin-top:6px;">Next to move</span>' : ""}
+        </td>
         <td>${esc(p.condition)}</td>
         <td><span class="sev-badge sev-${esc(p.priority)}">${esc(p.priority)}</span></td>
         <td class="time-txt">${esc(p.arrivalTime)}</td>
@@ -801,7 +943,7 @@ const App = {
     if (countLabel) countLabel.textContent = `${rows.length} record${rows.length === 1 ? "" : "s"}`;
 
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="4">${this.emptyBlock("No treated records yet", "Patients treated from the Emergency Queue are automatically archived here.", "/queue", "Go to Emergency Queue")}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4">${this.emptyBlock("No treated records yet", "Patients treated from the Emergency Queue are automatically archived here.", "/queue", "Go to Emergency Queue", "archive")}</td></tr>`;
       return;
     }
 
@@ -827,14 +969,17 @@ const App = {
     }
 
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="5">${this.emptyBlock("No cancelled visits", "If an emergency visit is cancelled, you can recover it here anytime.")}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5">${this.emptyBlock("No cancelled visits", "If an emergency visit is cancelled, you can recover it here anytime.", "", "", "undo")}</td></tr>`;
       return;
     }
 
     tbody.innerHTML = rows.map((p, idx) => `
       <tr>
         <td><span class="pos-num ${idx === 0 ? "first" : ""}">${idx + 1}</span></td>
-        <td>${this.patientCell(p)}</td>
+        <td>
+          ${this.patientCell(p)}
+          ${idx === 0 ? '<span class="sla-pill sla-esc" style="margin-top:6px;">Restores next</span>' : ""}
+        </td>
         <td>${esc(p.condition)}</td>
         <td><span class="sev-badge sev-${esc(p.priority)}">${esc(p.priority)}</span></td>
         <td class="time-txt">${esc(p.arrivalTime)}</td>
@@ -859,15 +1004,31 @@ const App = {
 
     if (cur) {
       if (title) title.textContent = `Currently On Duty: ${cur.name} (#${cur.id})`;
-      if (sub) sub.textContent = `${cur.specialty} • ${cur.shift} Shift • ${cur.treatedCount} patients treated`;
+      if (sub) sub.textContent = `${cur.specialty} • ${cur.treatedCount} patients treated`;
     } else {
       if (title) title.textContent = "No Doctor Currently On Duty";
-      if (sub) sub.textContent = "Add a doctor to start the shift rotation.";
+      if (sub) sub.textContent = "Add a doctor to start the rotation.";
     }
 
     if (!docs.length) {
-      tbody.innerHTML = `<tr><td colspan="6">${this.emptyBlock("No doctors in roster", "Add an emergency physician using the form on the right.")}</td></tr>`;
+      const ringEl = document.getElementById("doctorRing");
+      if (ringEl) ringEl.innerHTML = `<span class="p-meta">No doctors in rotation.</span>`;
+      tbody.innerHTML = `<tr><td colspan="5">${this.emptyBlock("No doctors in roster", "Add an emergency physician using the form on the right.")}</td></tr>`;
       return;
+    }
+
+    const ringEl = document.getElementById("doctorRing");
+    if (ringEl) {
+      ringEl.innerHTML = docs.map((d, idx) => `
+        <div class="ring-node ${d.onDuty ? "is-current" : ""}">
+          <div class="avatar ${d.onDuty ? "av-Low" : "av-Medium"}">${esc(initialsOf(d.name.replace(/^Dr\.\s*/i, "")))}</div>
+          <div>
+            <div class="ring-name">${d.onDuty ? "★ " : ""}${esc(d.name)}</div>
+            <div class="ring-spec">${esc(d.specialty)} &bull; ${d.treatedCount} treated</div>
+          </div>
+        </div>
+        ${idx < docs.length - 1 ? '<span class="ring-arrow" aria-hidden="true">&rarr;</span>' : `<span class="ring-arrow" aria-hidden="true">&#8617; back to ${esc(docs[0].name.split(" ").slice(-1)[0])}</span>`}
+      `).join("");
     }
 
     tbody.innerHTML = docs.map((d) => `
@@ -882,7 +1043,6 @@ const App = {
           </div>
         </td>
         <td>${esc(d.specialty)}</td>
-        <td>${esc(d.shift)}</td>
         <td><strong>${d.treatedCount}</strong></td>
         <td><span class="sev-badge ${d.onDuty ? "sev-Low" : "sev-Medium"}">${d.onDuty ? "On Duty" : "Up Next"}</span></td>
         <td><button class="btn btn-danger" data-remove-doc="${d.id}">Remove</button></td>
@@ -906,14 +1066,18 @@ const App = {
     `;
   },
 
-  emptyBlock(title, desc, href = "", cta = "") {
+  emptyBlock(title, desc, href = "", cta = "", iconType = "users") {
+    const icons = {
+      check: `<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>`,
+      archive: `<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>`,
+      undo: `<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>`,
+      users: `<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>`,
+    };
     return `
       <div class="empty-state">
         <div class="empty-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-            <circle cx="8.5" cy="7" r="4"/>
-            <line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            ${icons[iconType] || icons.users}
           </svg>
         </div>
         <div class="empty-title">${title}</div>
